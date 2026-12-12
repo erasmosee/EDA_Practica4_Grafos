@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "P4 - PruebaPageRank",
+            "request": "launch",
+            "mainClass": "eda.practica4.PruebaPageRank",
+            "projectName": "practica4-grafos",
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}
