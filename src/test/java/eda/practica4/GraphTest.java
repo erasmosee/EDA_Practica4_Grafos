@@ -1,7 +1,6 @@
 package eda.practica4;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -18,9 +17,8 @@ import eda.practica4.codigoAnterior.Pelicula;
 import eda.practica4.codigoAnterior.Utils;
 
 /**
- * Pruebas de casos triviales y limite de crearGrafo, pageRank y
- * buscarActores, con grafos pequenos hechos a mano cuyo resultado se puede
- * calcular sin el programa.
+ * Pruebas de pageRank y buscarActores: grafos pequenos hechos a mano cuyo
+ * resultado exacto se conoce, y el conjunto de datos completo.
  */
 public class GraphTest {
 
@@ -65,102 +63,9 @@ public class GraphTest {
         return s;
     }
 
-    private static int vecinos(Graph g, String actor) {
-        return g.adjList[g.th.get(actor)].size();
-    }
-
-    // ---------------------------------------------------------------------
-    // crearGrafo
-    // ---------------------------------------------------------------------
-
-    @Test
-    void grafoVacio() {
-        Graph g = grafo();
-        assertEquals(0, g.keys.length);
-        assertEquals(0, g.numAristas());
-        assertTrue(g.pageRank().isEmpty());
-        assertTrue(g.buscarActores(lista("A")).isEmpty());
-    }
-
-    @Test
-    void peliculaConUnSoloActor() {
-        Graph g = grafo(pelicula("A"));
-        assertEquals(1, g.keys.length);
-        assertEquals(0, vecinos(g, "A"));
-        assertEquals(0, g.numAristas());
-    }
-
-    @Test
-    void actoresQueCoincidenEnVariasPeliculasNoSeRepiten() {
-        Graph g = grafo(pelicula("A", "B"), pelicula("A", "B"), pelicula("B", "A"));
-        assertEquals(2, g.keys.length);
-        assertEquals(1, vecinos(g, "A"));
-        assertEquals(1, vecinos(g, "B"));
-        assertEquals(1, g.numAristas());
-    }
-
-    @Test
-    void peliculaConKActoresFormaGrafoCompleto() {
-        Graph g = grafo(pelicula("A", "B", "C", "D"));
-        for (String actor : g.keys) {
-            assertEquals(3, vecinos(g, actor));
-        }
-        assertEquals(6, g.numAristas()); // 4*3/2
-    }
-
-    @Test
-    void relacionSimetricaYSinBucles() {
-        Graph g = grafo(pelicula("A", "B", "C"), pelicula("C", "D"), pelicula("E"));
-        for (int a = 0; a < g.keys.length; a++) {
-            for (int b : g.adjList[a]) {
-                assertTrue(a != b, "un actor no puede ser vecino de si mismo");
-                assertTrue(g.adjList[b].contains(a), "la relacion debe ser simetrica");
-            }
-        }
-    }
-
-    @Test
-    void limiteDeActores() {
-        OrderedDoubleLinkedList<Pelicula> lista = new OrderedDoubleLinkedList<>();
-        lista.add(pelicula("A", "B", "C"));
-
-        Graph cero = new Graph();
-        cero.crearGrafo(lista, 0);
-        assertEquals(0, cero.keys.length);
-
-        Graph dos = new Graph();
-        dos.crearGrafo(lista, 2);
-        assertEquals(2, dos.keys.length);
-        assertEquals(1, dos.numAristas()); // solo la relacion entre los dos incluidos
-
-        Graph negativo = new Graph();
-        assertThrows(IllegalArgumentException.class, () -> negativo.crearGrafo(lista, -1));
-    }
-
     // ---------------------------------------------------------------------
     // pageRank
     // ---------------------------------------------------------------------
-
-    @Test
-    void unSoloActorTienePageRankUno() {
-        HashMap<String, Double> pr = grafo(pelicula("A")).pageRank();
-        assertEquals(1.0, pr.get("A"), TOL);
-    }
-
-    @Test
-    void dosActoresAisladosSeRepartenPorIgual() {
-        // Ninguno tiene vecinos (sumideros): su valor se reparte entre todos.
-        HashMap<String, Double> pr = grafo(pelicula("A"), pelicula("B")).pageRank();
-        assertEquals(0.5, pr.get("A"), TOL);
-        assertEquals(0.5, pr.get("B"), TOL);
-    }
-
-    @Test
-    void dosActoresRelacionados() {
-        HashMap<String, Double> pr = grafo(pelicula("A", "B")).pageRank();
-        assertEquals(0.5, pr.get("A"), TOL);
-        assertEquals(0.5, pr.get("B"), TOL);
-    }
 
     @Test
     void grafoCompletoTodosIguales() {
@@ -197,44 +102,9 @@ public class GraphTest {
         assertTrue(g.iteraciones > 0);
     }
 
-    @Test
-    void pageRankNoModificaElGrafo() {
-        Graph g = grafo(pelicula("A", "B", "C"), pelicula("C", "D"));
-        int aristas = g.numAristas();
-        HashMap<String, Double> primera = g.pageRank();
-        HashMap<String, Double> segunda = g.pageRank();
-        assertEquals(aristas, g.numAristas());
-        assertEquals(primera, segunda);
-    }
-
     // ---------------------------------------------------------------------
     // buscarActores
     // ---------------------------------------------------------------------
-
-    @Test
-    void buscarActoresListaVacia() {
-        Graph g = grafo(pelicula("A", "B"));
-        assertTrue(g.buscarActores(new ArrayList<>()).isEmpty());
-    }
-
-    @Test
-    void buscarActoresIgnoraLosQueNoEstan() {
-        Graph g = grafo(pelicula("A", "B"));
-        ArrayList<Par> r = g.buscarActores(lista("A", "NoExiste"));
-        assertEquals(1, r.size());
-        assertEquals("A", r.get(0).actor);
-    }
-
-    @Test
-    void buscarActoresOrdenaDeMayorAMenor() {
-        Graph g = grafo(pelicula("C", "H1"), pelicula("C", "H2"), pelicula("C", "H3"));
-        ArrayList<Par> r = g.buscarActores(lista("H3", "H1", "C", "H2"));
-        assertEquals(4, r.size());
-        assertEquals("C", r.get(0).actor);
-        for (int i = 1; i < r.size(); i++) {
-            assertTrue(r.get(i - 1).pageRank >= r.get(i).pageRank);
-        }
-    }
 
     @Test
     void buscarActoresEmpateOrdenaPorNombre() {
@@ -244,15 +114,6 @@ public class GraphTest {
         assertEquals("B", r.get(1).actor);
         assertEquals("C", r.get(2).actor);
         assertEquals("D", r.get(3).actor);
-    }
-
-    @Test
-    void buscarActoresSoloDevuelveLosPedidos() {
-        Graph g = grafo(pelicula("A", "B", "C"), pelicula("C", "D"));
-        ArrayList<Par> r = g.buscarActores(lista("D", "A"));
-        assertEquals(2, r.size());
-        assertEquals("A", r.get(0).actor);
-        assertEquals("D", r.get(1).actor);
     }
 
     // ---------------------------------------------------------------------

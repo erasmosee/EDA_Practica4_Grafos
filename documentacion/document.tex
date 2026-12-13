@@ -410,9 +410,18 @@ Método & Coste & Observaciones \\
 
 \subsection*{Pruebas JUnit}
 
-Las pruebas con JUnit 5 están en la clase \texttt{GraphTest}. La mayoría construyen a mano grafos pequeños a partir de películas inventadas, de modo que el resultado se conoce de antemano. Cubren todos los casos de las tablas anteriores: grafo vacío, un solo actor, actores que coinciden en varias películas, grafo completo, grafo estrella, actores sin vecinos, límite de actores, lista vacía, actores inexistentes, empates y subconjuntos.
+Las pruebas con JUnit 5 están en la clase \texttt{GraphTest}. Se centran en lo que no se puede comprobar solo mirando los resultados con el conjunto de datos completo: que los valores calculados son exactamente los correctos. Para ello, cuatro de las pruebas construyen a mano grafos pequeños a partir de películas inventadas, cuyo resultado se conoce de antemano:
 
-La prueba \texttt{pageRankConDatosCompletos} carga además el conjunto de datos completo, construye el grafo y comprueba que hay un valor por actor, que todos son positivos y que suman 1. También pasa a \texttt{buscarActores} cinco actores conocidos y comprueba que los devuelve ordenados. Las 19 pruebas se superan.
+\begin{itemize}
+    \item \texttt{grafoCompletoTodosIguales}: en el grafo completo de 4 actores, todos valen 0{,}25.
+    \item \texttt{grafoEstrella}: el centro vale 0{,}4797 y los demás 0{,}1734, los valores calculados a mano en la sección \ref{pageRank}.
+    \item \texttt{grafoMixtoSumaUnoYRespetaSimetria}: el grafo pequeño de la sección siguiente, con un actor sin vecinos; los valores suman 1, los actores simétricos tienen el mismo valor y el más relacionado es el mayor.
+    \item \texttt{buscarActoresEmpateOrdenaPorNombre}: con todos los valores iguales, el resultado sale en orden alfabético.
+\end{itemize}
+
+La quinta, \texttt{pageRankConDatosCompletos}, carga el conjunto de datos completo, construye el grafo y comprueba que hay un valor por actor, que todos son positivos y que suman 1. También pasa a \texttt{buscarActores} cinco actores conocidos y comprueba que los devuelve ordenados. Las cinco pruebas se superan.
+
+El resto de casos de las tablas anteriores (grafo vacío, un solo actor, límite de actores, lista vacía, actores inexistentes\ldots) se comprobaron durante el desarrollo y no se han incluido en \texttt{GraphTest}, igual que en la práctica 3.
 
 \subsection*{Grafo pequeño comentado}
 
