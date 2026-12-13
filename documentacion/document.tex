@@ -12,6 +12,8 @@
 \usepackage{xcolor}
 \usepackage{hyperref}
 \usetikzlibrary{positioning, arrows.meta, calc, shapes.multipart}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
 
 \geometry{margin=2.8cm}
 \setlength{\emergencystretch}{2em}
@@ -768,15 +770,88 @@ $V$ & $E$ & Iteraciones & Media (ms) & Mediana (ms) & Mínimo (ms) \\
 
 \textbf{El número de iteraciones no depende del tamaño.} En todos los tamaños hacen falta 24 o 25 iteraciones. Por eso el término $k$ del coste $O(k(V+E))$ se comporta como una constante, y el tiempo depende sobre todo de $V+E$. Con el grafo completo, dividiendo el tiempo total entre las 24 iteraciones salen menos de 40 ms por iteración, en cada una de las cuales se recorren casi seis millones de entradas de \texttt{adjList}.
 
-\textbf{Crecimiento del tiempo.} Del grafo más pequeño al completo, $V+E$ se multiplica por unos 10 y la mediana del tiempo por unos 21. El tiempo crece algo más deprisa de lo que predice el coste $O(k(V+E))$. Hay dos motivos:
+\subsection{¿Crece de forma lineal o cuadrática?}
+
+El objetivo de medir con cargas distintas es ver cómo crece el tiempo al aumentar el número de actores. Si el tiempo fuera \textbf{lineal} en $V+E$, al multiplicar por 10 el tamaño del grafo el tiempo se multiplicaría por 10. Si fuera \textbf{cuadrático}, se multiplicaría por 100.
+
+Del grafo más pequeño al completo, $V+E$ se multiplica por 10{,}3 y la mediana del tiempo por 21{,}5. Es decir, el tiempo crece algo más deprisa que lineal, pero muy lejos de lo que crecería si fuera cuadrático. La figura \ref{fig:crecimiento} lo muestra junto a las dos referencias, que parten del grafo más pequeño.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.92\linewidth, height=7.2cm,
+    xlabel={$V+E$ (millones)}, ylabel={Mediana de \texttt{buscarActores} (ms)},
+    xmin=0, xmax=3.2, ymin=0, ymax=2000,
+    grid=major, grid style={gray!25},
+    legend pos=north west, legend cell align=left,
+    tick label style={/pgf/number format/use comma, /pgf/number format/1000 sep={\,}},
+    every axis plot/.append style={thick},
+    restrict y to domain=0:2000
+]
+\addplot[mark=*, blue] coordinates {
+    (0.293670,43.4) (0.646113,80.0) (1.048622,175.7) (1.493983,427.8) (1.890557,623.0)
+    (2.214606,677.8) (2.477517,820.6) (2.696792,835.7) (2.877876,969.4) (3.015698,934.3)
+};
+\addlegendentry{Medido}
+\addplot[domain=0.29367:3.2, samples=50, dashed, black!70] {43.4*x/0.29367};
+\addlegendentry{Lineal desde el primer punto}
+\addplot[domain=0.29367:3.2, samples=200, dotted, red] {43.4*(x/0.29367)^2};
+\addlegendentry{Cuadrático desde el primer punto}
+\addplot[domain=0:3.2, samples=50, dashdotted, green!50!black] {310*x};
+\addlegendentry{Lineal, 310 ms por millón}
+\end{axis}
+\end{tikzpicture}
+\caption{Mediana del tiempo de \texttt{buscarActores} frente al tamaño del grafo, con las referencias lineal y cuadrática.}
+\label{fig:crecimiento}
+\end{figure}
+
+La curva cuadrática se sale de la gráfica en torno a los 2 millones: con el grafo completo predeciría unos 4{,}6 segundos por llamada, casi cinco veces lo medido. En cambio, los puntos medidos siguen las rectas lineales: los primeros están cerca de la que parte del grafo más pequeño y, a partir de 1{,}5 millones, se mueven alrededor de la de 310 ms por millón.
+
+\textbf{Tiempo por elemento.} Para ver mejor si el crecimiento es lineal, se puede dividir el tiempo entre $V+E$. Si el coste es lineal, el resultado debe ser constante:
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{r r r}
+\toprule
+$V+E$ (millones) & Mediana (ms) & ms por millón de $V+E$ \\
+\midrule
+0{,}29 & 43{,}4 & 148 \\
+0{,}65 & 80{,}0 & 124 \\
+1{,}05 & 175{,}7 & 168 \\
+1{,}49 & 427{,}8 & 286 \\
+1{,}89 & 623{,}0 & 330 \\
+2{,}21 & 677{,}8 & 306 \\
+2{,}48 & 820{,}6 & 331 \\
+2{,}70 & 835{,}7 & 310 \\
+2{,}88 & 969{,}4 & 337 \\
+3{,}02 & 934{,}3 & 310 \\
+\bottomrule
+\end{tabular}
+\caption{Tiempo de \texttt{buscarActores} dividido entre el tamaño del grafo.}
+\end{table}
+
+La tabla muestra dos tramos. Con los grafos pequeños, hasta un millón de elementos, cuesta entre 120 y 170 ms por millón. A partir de 1{,}5 millones el valor se estabiliza en torno a \textbf{310 ms por millón} y ya no crece, a pesar de que el grafo se duplica. Es decir, \textbf{dentro de cada tramo el crecimiento es lineal}: ajustando una recta en escala logarítmica a los grafos del 40\,\% al 100\,\%, el exponente sale 1{,}1, muy cerca de 1.
+
+El salto entre los dos tramos no se debe al algoritmo, sino a la \textbf{memoria caché del procesador}. Con grafos pequeños, los vectores \texttt{actual} y \texttt{siguiente} y las listas de vecinos caben en la caché y cada acceso es muy rápido. Con grafos grandes ya no caben, y como cada actor reparte su valor a vecinos repartidos por todo el vector, muchos accesos van a la memoria principal, que es mucho más lenta. Una vez que los datos no caben, cada elemento cuesta lo mismo y el tiempo vuelve a crecer de forma lineal.
+
+Hay además un segundo efecto menor: la ordenación de \texttt{buscarActores} cuesta $O(n \log n)$, que crece algo más deprisa que lineal. Como solo se hace una vez por llamada, y PageRank recorre el grafo 24 veces, su peso en el total es pequeño.
+
+\textbf{Conclusión:} el tiempo crece de forma \textbf{lineal} con $V+E$, como predice el coste $O(k(V+E))$ con $k$ constante. No es cuadrático. La única desviación es el salto de la caché al pasar de grafos pequeños a grandes.
+
+\subsection{Número de repeticiones por carga}
+
+Cada carga se mide 50 veces y se dan la media, la mediana y el mínimo. Nos planteamos si convenía hacer más repeticiones (200 o 500) para que las medias salieran más estables.
+
 \begin{itemize}
-    \item \textbf{La ordenación}, que cuesta $O(n \log n)$ y aquí se hace con todos los actores.
-    \item \textbf{La memoria caché del procesador.} Con grafos pequeños, los vectores \texttt{actual} y \texttt{siguiente} y las listas de vecinos caben en la caché y cada acceso es muy rápido. Con grafos grandes no caben, y como cada actor reparte su valor a vecinos repartidos por todo el vector, muchos accesos van a la memoria principal, que es mucho más lenta.
+    \item \textbf{Más repeticiones reducen el ruido, pero no cambian la tendencia.} La forma de la curva depende del algoritmo y del ordenador, no del número de mediciones. Con más repeticiones la media se acerca a su valor real, pero ese valor no se vuelve más lineal.
+    \item \textbf{La mejora es pequeña.} El error de una media baja con la raíz cuadrada del número de mediciones. Pasar de 50 a 200 repeticiones lo reduce a la mitad, y de 200 a 500 solo un 37\,\% más, a cambio de multiplicar por 2{,}5 el tiempo de la prueba.
+    \item \textbf{El ruido que queda no es aleatorio.} En un mismo tamaño, la diferencia entre el mínimo y la media llega a ser del 50\,\%, y el grafo completo resultó un poco más rápido que el del 90\,\%. Se debe a factores ajenos al algoritmo, como la recolección de basura de Java (cada iteración crea un vector nuevo) o la carga de la máquina, que no desaparecen repitiendo más. Para eso es más útil la \textbf{mediana}, que no se ve afectada por unas pocas mediciones anómalas.
 \end{itemize}
 
-\textbf{Variabilidad.} En un mismo tamaño, la diferencia entre el mínimo y la media llega a ser del 50\,\%, y el grafo completo resultó un poco más rápido que el del 90\,\%. Se debe a factores ajenos al algoritmo, como la recolección de basura de Java (cada iteración crea un vector nuevo) o la carga de la máquina. Por eso se hacen 50 mediciones por tamaño y se da la mediana, que se ve menos afectada que la media por las mediciones anómalas.
+Por todo ello, 50 repeticiones por carga son suficientes para la conclusión de este apartado: la diferencia entre lineal (×10) y cuadrático (×100) es mucho mayor que el ruido de las mediciones.
 
-\textbf{Posibles mejoras.}
+\subsection{Posibles mejoras}
 \begin{itemize}
     \item \textbf{Guardar el PageRank} para no recalcularlo en cada consulta (sección \ref{alternativas}). Para consultas repetidas sobre el mismo grafo, sería la mejora más importante.
     \item \textbf{Reutilizar los dos vectores} en lugar de crear uno nuevo en cada iteración, intercambiándolos. Reduciría el trabajo del recolector de basura.
