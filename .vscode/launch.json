@@ -3,6 +3,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "PruebaPageRank",
+            "request": "launch",
+            "mainClass": "eda.practica4.PruebaPageRank",
+            "projectName": "java.eda-practica4-grafos"
+        },
+        {
+            "type": "java",
             "name": "P4 - PruebaPageRank",
             "request": "launch",
             "mainClass": "eda.practica4.PruebaPageRank",

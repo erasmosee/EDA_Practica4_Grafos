@@ -1,1 +1,11 @@
 target/
+
+# Ficheros auxiliares de LaTeX
+documentacion/*.aux
+documentacion/*.fdb_latexmk
+documentacion/*.fls
+documentacion/*.log
+documentacion/*.lot
+documentacion/*.out
+documentacion/*.synctex.gz
+documentacion/*.toc

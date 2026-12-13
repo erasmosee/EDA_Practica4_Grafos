@@ -19,7 +19,7 @@ public class PruebaPageRank {
     // Numero de tamanos de grafo distintos que se prueban.
     private static final int NUMERO_PRUEBAS = 10;
     // Ejecuciones medidas por cada tamano.
-    private static final int REPETICION_CADA_PRUEBA = 50;
+    private static final int REPETICION_CADA_PRUEBA = 200;
     // Ejecuciones previas que no se miden (calentamiento del JIT de Java).
     private static final int CALENTAMIENTO = 5;
     // Mostrar los primeros actores del ranking de cada tamano.
