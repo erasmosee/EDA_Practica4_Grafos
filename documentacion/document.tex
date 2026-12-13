@@ -1,0 +1,786 @@
+\documentclass[a4paper,11pt]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noquoting]{babel}
+\usepackage{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usetikzlibrary{positioning, arrows.meta, calc, shapes.multipart}
+
+\geometry{margin=2.8cm}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{22pt plus 4pt minus 4pt}
+\setlength{\floatsep}{22pt plus 4pt minus 4pt}
+\setlength{\textfloatsep}{22pt plus 4pt minus 4pt}
+
+% Bloque de coste: "Coste:" en negrita y separado del codigo y del texto siguiente
+\newcommand{\coste}[1]{\par\noindent\textbf{Coste:} #1\par}
+% Especificacion y algoritmo de cada metodo
+\newcommand{\espec}[2]{\par\noindent\textbf{Precondición:} #1\par\noindent\textbf{Postcondición:} #2\par}
+\newcommand{\algoritmo}[1]{\par\noindent\textbf{Algoritmo:} #1\par}
+% Datos que solo se pueden obtener ejecutando el programa (buscar \pend antes de entregar)
+\newcommand{\pend}[1]{\textcolor{red}{\textbf{[PENDIENTE: #1]}}}
+
+% En el indice solo capitulos y secciones, para que quepa en una pagina
+\setcounter{tocdepth}{1}
+\renewcommand{\chaptername}{Capítulo}
+\renewcommand{\contentsname}{Índice}
+\renewcommand{\listtablename}{Índice de tablas}
+\renewcommand{\lstlistingname}{Listado}
+
+\lstset{ % Esto nos permite escribir normal sin tener que escapar acentos
+    basicstyle=\small\ttfamily,
+    columns=fullflexible,
+    keepspaces=true,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    showstringspaces=false,
+    tabsize=4,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {ñ}{{\~n}}1
+}
+
+\title{Práctica 4\\PageRank sobre el grafo de actores}
+\author{Samuel Carrasco Santurde\\Alexander Tomás Echevarria Pizarro\\Erasmo Seebold Guadilla}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\listoftables
+
+% Espacio entre parrafos en todo el documento (tras los indices, para no separar sus entradas)
+\setlength{\parskip}{0.9em plus 0.2em minus 0.1em}
+
+% =============================================================================
+\chapter{Introducción}
+
+En esta práctica añadimos dos funcionalidades nuevas al grafo de actores de la práctica 3, en el que cada actor o actriz es un nodo y dos nodos están unidos si han participado juntos en alguna película.
+
+La primera es el cálculo del \textbf{PageRank} de cada actor. PageRank es el algoritmo con el que Google ordena las páginas web: asigna a cada nodo un valor numérico que mide su relevancia dentro del grafo. Se puede interpretar como la probabilidad de que una persona que va saltando al azar de un actor a uno de sus compañeros de reparto acabe en un actor concreto. Un actor es importante si está relacionado con muchos actores, y más aún si esos actores son a su vez importantes.
+
+La segunda es una consulta que, dada una lista de actores, los devuelve \textbf{ordenados de mayor a menor PageRank}.
+
+\section{Objetivos y alcance}
+
+\begin{itemize}
+    \item Implementar \texttt{HashMap<String, Double> pageRank()}, que devuelve el valor del algoritmo PageRank para cada actor del grafo.
+    \item Implementar la clase \texttt{Par} (actor y PageRank) y el método \texttt{ArrayList<Par>} \texttt{buscar\allowbreak Actores\allowbreak (ArrayList<String> actores)}, que devuelve los actores pedidos ordenados de mayor a menor PageRank.
+    \item Demostrar que funciona tanto con grafos pequeños, cuyo resultado se puede calcular a mano, como con el conjunto de datos completo (más de cien mil actores y casi tres millones de relaciones).
+    \item Medir el tiempo de ejecución para grafos de tamaño creciente.
+    \item Documentar el problema, las alternativas examinadas, la implementación y la eficiencia.
+\end{itemize}
+
+\section{Punto de partida: la práctica 3}
+
+Esta práctica se construye sobre el proyecto de la práctica 3, del que se reutilizan:
+
+\begin{itemize}
+    \item \textbf{La clase \texttt{Graph}}, con su representación (\texttt{th}, \texttt{keys} y \texttt{adjList}) y los métodos \texttt{crearGrafo}, \texttt{print}, \texttt{estanConectadosBoolean} y \texttt{estanConectados}.
+    \item \textbf{Las listas doblemente enlazadas, el modelo de datos y el lector} de la práctica 2 (\texttt{Actor}, \texttt{Pelicula}, \texttt{LectorPeliculasActores}, \texttt{Utils}), que ahora están en el paquete \texttt{codigoAnterior}.
+\end{itemize}
+
+Sobre \texttt{Graph} se han hecho dos cambios en \texttt{crearGrafo}: ahora admite un número máximo de actores, para poder construir grafos de distintos tamaños en las mediciones, y evita las relaciones repetidas con un \texttt{HashSet} en lugar de \texttt{contains} (sección \ref{alternativas}).
+
+El diseño, las pruebas y los costes de los métodos de recorrido en anchura están documentados en la memoria de la práctica 3 y no se repiten aquí.
+
+\section{Notación de costes}
+En los costes se usa la siguiente notación:
+\begin{itemize}
+    \item $V$: número de actores distintos (nodos del grafo).
+    \item $E$: número de relaciones distintas entre actores (aristas).
+    \item $P$: número de películas.
+    \item $K$: número máximo de actores en una misma película.
+    \item $k$: número de iteraciones que necesita PageRank para converger.
+    \item $n$: número de actores que se pasan a \texttt{buscarActores}.
+    \item $d$: factor de amortiguación de PageRank ($d = 0{,}85$).
+\end{itemize}
+Las operaciones de \texttt{HashMap} y \texttt{HashSet} (\texttt{get}, \texttt{put}, \texttt{add}, \texttt{containsKey}) se consideran $O(1)$ en media.
+
+% =============================================================================
+\chapter{Diseño de las clases}
+
+Las clases nuevas son \texttt{Par}, que asocia un actor con su PageRank y define el orden de la consulta, y las clases de prueba \texttt{PruebaPageRank} (mediciones de tiempo), \texttt{PruebaCorreccion} (ejemplo pequeño comentado) y \texttt{GraphTest} (pruebas JUnit). En \texttt{Graph} se añaden \texttt{pageRank}, \texttt{buscarActores} y \texttt{numAristas}, y el atributo \texttt{iteraciones}.
+
+En el diagrama, la visibilidad se indica con $+$ (público), $-$ (privado), $*$ (protegido) y $\sim$ (paquete).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\small\sffamily,
+    umlclass/.style={
+        rectangle split, rectangle split parts=3,
+        draw=black, rounded corners=1pt, fill=blue!3,
+        text width=7.6cm, align=left, inner sep=4pt
+    },
+    umlnote/.style={
+        draw=black!70, dashed, fill=yellow!10, text width=7.6cm,
+        align=left, inner sep=6pt, rounded corners=2pt, font=\footnotesize\sffamily
+    },
+    dependency/.style={-{Latex[length=6pt, width=4pt]}, dashed, thick}
+]
+
+\node[umlclass] (Graph) at (0,0) {
+    \centering \textbf{Graph}
+    \nodepart{second}
+    $\sim$ th: HashMap\textless String, Integer\textgreater \\
+    $\sim$ keys: String[] \\
+    $\sim$ adjList: ArrayList\textless Integer\textgreater[] \\
+    $\sim$ iteraciones: int
+    \nodepart{third}
+    $+$ crearGrafo(peliculas: OrderedDoubleLinkedList\textless Pelicula\textgreater): void \\
+    $+$ crearGrafo(peliculas: \ldots, maxActores: int): void \\
+    $+$ numAristas(): int \\
+    $+$ pageRank(): HashMap\textless String, Double\textgreater \\
+    $+$ buscarActores(actores: ArrayList\textless String\textgreater): ArrayList\textless Par\textgreater \\
+    $+$ print(), print(nombre, destino, profundidad) \\
+    $+$ estanConectados(\ldots), estanConectadosBoolean(\ldots) \\
+    $-$ identificador(nombre: String): int
+};
+
+\node[umlclass, right=3cm of Graph.north east, anchor=north west] (Par) {
+    \centering \textbf{Par}
+    \nodepart{second}
+    $+$ actor: String \\
+    $+$ pageRank: Double
+    \nodepart{third}
+    $+$ Par(actor: String, pageRank: Double) \\
+    $+$ compareTo(otro: Par): int
+};
+
+\node[umlclass, below=1.6cm of Par] (Pelicula) {
+    \centering \textbf{Pelicula}
+    \nodepart{second}
+    $-$ actorLinkedList: UnorderedDoubleLinkedList\textless Actor\textgreater \\
+    $-$ \ldots
+    \nodepart{third}
+    $+$ getActorLinkedList(): UnorderedDoubleLinkedList\textless Actor\textgreater \\
+    $+$ \ldots
+};
+
+\node[umlclass, below=1.6cm of Graph] (Prueba) {
+    \centering \textbf{PruebaPageRank}
+    \nodepart{second}
+    $-$ NUMERO\_PRUEBAS: int \\
+    $-$ REPETICION\_CADA\_PRUEBA: int \\
+    $-$ CALENTAMIENTO: int
+    \nodepart{third}
+    $+$ main(args: String[]): void
+};
+
+\node[umlnote, below=1.6cm of Pelicula] (Nota) {
+    \textbf{Nota:} las listas, \texttt{Actor}, \texttt{LectorPeliculasActores} y \texttt{Utils} son las de las prácticas 2 y 3 (paquete \texttt{codigoAnterior}) y no se vuelven a detallar. Se omiten las clases de prueba \texttt{PruebaCorreccion} y \texttt{GraphTest}.
+};
+
+\draw[dependency] (Prueba.north) -- node[right, font=\footnotesize] {crea y consulta} (Graph.south);
+\draw[dependency] (Graph.east |- Par.west) -- node[above, font=\footnotesize] {crea y ordena} (Par.west);
+\draw[dependency] (Graph.east |- Pelicula.west) -- node[above, font=\footnotesize] {usa (recorre actores)} (Pelicula.west);
+
+\end{tikzpicture}%
+}
+\caption{Diagrama de clases de la práctica 4.}
+\label{fig:diagramaClases}
+\end{figure}
+
+% =============================================================================
+\chapter{Descripción de las estructuras de datos principales}
+
+\section{Representación del grafo}
+
+Se mantiene la representación de la práctica 3, propuesta en el enunciado:
+
+\begin{itemize}
+    \item \textbf{\texttt{HashMap<String, Integer> th}}: del nombre de un actor a su identificador numérico, en $O(1)$.
+    \item \textbf{\texttt{String[] keys}}: del identificador al nombre, también en $O(1)$.
+    \item \textbf{\texttt{ArrayList<Integer>[] adjList}}: la posición $i$ guarda los identificadores de los actores que han compartido alguna película con el actor $i$.
+\end{itemize}
+
+Gracias a los identificadores, PageRank puede guardar el valor de cada actor en un vector de \texttt{double} indexado por su identificador, en lugar de trabajar con nombres.
+
+\textbf{Invariantes} de \texttt{adjList} tras \texttt{crearGrafo}: no hay vecinos repetidos, ningún actor es vecino de sí mismo y la relación es simétrica. Como el grafo no tiene dirección, el número de enlaces salientes de un actor, $C(i)$ en la fórmula de PageRank, es el tamaño de su lista de vecinos.
+
+\section{El algoritmo PageRank}
+
+Inicialmente todos los actores reciben el mismo valor, $PR(A) = 1/N$, siendo $N = V$ el número de actores. En cada iteración se recalcula el valor de cada actor con la fórmula del enunciado:
+
+\[
+PR(A) = \frac{1-d}{N} + d \sum_{i \in \mathrm{vecinos}(A)} \frac{PR(i)}{C(i)}
+\]
+
+Es decir, cada actor reparte su valor a partes iguales entre sus vecinos, y todos reciben además una parte fija $(1-d)/N$. El proceso continúa hasta que la suma de las diferencias en valor absoluto entre los valores de una iteración y la siguiente es menor que un umbral, $0{,}0001$.
+
+\textbf{Actores sin vecinos.} Con nuestros datos hay 2\,102 actores que no han compartido película con nadie (por ejemplo, el único actor de un documental). Con la fórmula tal cual, su valor no se repartiría a nadie y se perdería en cada iteración, de modo que la suma de todos los PageRank dejaría de ser 1. Se ha seguido la solución habitual: el valor de estos actores, llamados \emph{sumideros}, se reparte por igual entre todos los actores. La fórmula queda:
+
+\[
+PR(A) = \frac{1-d}{N} + d \cdot \frac{S}{N} + d \sum_{i \in \mathrm{vecinos}(A)} \frac{PR(i)}{C(i)}
+\]
+
+donde $S$ es la suma de los PageRank de los actores sin vecinos. Así la suma de todos los valores se mantiene en 1 en cada iteración, lo que se comprueba en las pruebas.
+
+\section{Estructuras auxiliares}
+
+\begin{itemize}
+    \item \textbf{\texttt{double[] actual}} y \textbf{\texttt{double[] siguiente}}: valores de PageRank de la iteración actual y de la siguiente, indexados por identificador. Hacen falta dos vectores porque todos los valores nuevos se calculan a partir de los de la iteración anterior.
+    \item \textbf{\texttt{HashMap<String, Double>}} resultado de \texttt{pageRank}: se rellena una sola vez al final, traduciendo cada identificador a su nombre con \texttt{keys}.
+    \item \textbf{\texttt{ArrayList<Par>}} resultado de \texttt{buscarActores}: los actores pedidos con su PageRank, ordenados con \texttt{Collections.sort} según el \texttt{compareTo} de \texttt{Par}.
+    \item \textbf{\texttt{HashSet<Integer>[] vecinos}} (solo durante \texttt{crearGrafo}): vecinos de cada actor sin repetidos. Al terminar se copian a \texttt{adjList}.
+\end{itemize}
+
+\section{\label{alternativas}Alternativas examinadas}
+
+\subsection{Tratamiento de los actores sin vecinos}
+
+\begin{itemize}
+    \item \textbf{Ignorarlos} (fórmula literal del enunciado): es lo más sencillo, pero su valor se pierde en cada iteración y los resultados dejan de sumar 1, con lo que ya no se pueden interpretar como probabilidades. Se descarta.
+    \item \textbf{Repartir su valor entre todos los actores} (elegida): es la solución habitual de PageRank y mantiene la suma en 1. Solo añade un recorrido de $O(V)$ por iteración para calcular $S$.
+    \item \textbf{Eliminarlos del grafo antes de calcular}: cambiaría $N$ y dejaría a esos actores sin valor, aunque \texttt{pageRank} debe devolver un valor para cada actor. Se descarta.
+\end{itemize}
+
+\subsection{Criterio de parada}
+
+\begin{itemize}
+    \item \textbf{Número fijo de iteraciones}: es sencillo, pero no garantiza la precisión: con pocas iteraciones el resultado no ha convergido y con muchas se hace trabajo inútil.
+    \item \textbf{Suma de diferencias menor que un umbral} (elegido, el que propone el enunciado): se para cuando los valores apenas cambian. Con nuestros datos se necesitan entre 24 y 25 iteraciones, independientemente del tamaño del grafo (sección \ref{resultados}).
+\end{itemize}
+
+\subsection{Recalcular el PageRank en cada consulta o guardarlo}
+
+\texttt{buscarActores} llama a \texttt{pageRank} cada vez que se usa. Una alternativa sería calcular el PageRank una sola vez, guardarlo en un atributo de \texttt{Graph} y reutilizarlo en las consultas siguientes; cada consulta costaría entonces solo $O(n \log n)$ en lugar de $O(k(V+E) + n \log n)$.
+
+Se ha preferido recalcular porque así \texttt{buscarActores} siempre corresponde al grafo actual, aunque se vuelva a llamar a \texttt{crearGrafo}, y porque las mediciones del enunciado piden precisamente el tiempo del cálculo. Si se fueran a hacer muchas consultas sobre el mismo grafo, guardar el resultado sería la mejora más importante.
+
+\subsection{Cómo ordenar los resultados}
+
+\begin{itemize}
+    \item \textbf{\texttt{TreeMap} indexado por PageRank}: ordena al insertar, pero dos actores con el mismo PageRank tendrían la misma clave y uno de ellos se perdería.
+    \item \textbf{Cola de prioridad}: sería la mejor opción si solo se quisieran los primeros $m$ actores, con coste $O(n \log m)$, pero aquí se piden todos.
+    \item \textbf{Lista de \texttt{Par} y \texttt{Collections.sort}} (elegida): $O(n \log n)$, no pierde actores con el mismo valor y el orden queda definido en un único sitio, el \texttt{compareTo} de \texttt{Par}. A igual PageRank se ordena por nombre, para que el resultado sea siempre el mismo.
+\end{itemize}
+
+\subsection{Eliminación de relaciones repetidas en \texttt{crearGrafo}}
+
+En la práctica 3 se comprobaba con \texttt{contains} si un vecino ya estaba en la lista antes de añadirlo, con coste $O(g)$ por inserción, siendo $g$ el grado máximo. Ahora se usa un \texttt{HashSet} por actor mientras se construye el grafo, con coste $O(1)$ en media, y al final se copia cada conjunto a su \texttt{ArrayList}.
+
+Se ha medido el tiempo de las dos versiones con los datos completos, tres veces cada una. Las dos tardan prácticamente lo mismo: entre 2{,}0 y 2{,}2 s con \texttt{contains} y entre 2{,}1 y 2{,}3 s con \texttt{HashSet}. La mejora teórica no se nota porque las listas de vecinos son cortas (57 de media), y el \texttt{HashSet} tiene un coste fijo mayor: calcula el \emph{hash} y guarda cada entero como objeto.
+
+Se ha mantenido el \texttt{HashSet} porque su coste no depende del grado de los actores. Con datos en los que unos pocos actores tengan miles de compañeros (el que más tiene en nuestros datos, 1\,824), \texttt{contains} sería el que más empeoraría.
+
+\subsection{Vectores frente a \texttt{HashMap} durante las iteraciones}
+
+Durante las iteraciones se trabaja con vectores \texttt{double[]} indexados por identificador, y el \texttt{HashMap} con los nombres solo se construye al final. Usar el \texttt{HashMap} en cada iteración daría el mismo coste asintótico, pero cada acceso tendría que calcular el \emph{hash} del nombre y convertir entre \texttt{double} y \texttt{Double}. Repetido unas 25 veces sobre casi seis millones de entradas de \texttt{adjList}, sería mucho más lento.
+
+% =============================================================================
+\chapter{\label{cap:metodos}Diseño e implementación de los métodos principales}
+
+Para cada método se indica su especificación (precondición y postcondición), una descripción del algoritmo, los casos de prueba y su coste razonado. El código de cada método se encuentra en el capítulo \ref{cap:codigo}.
+
+% -----------------------------------------------------------------------------
+\section{\label{crearGrafo}crearGrafo}
+\espec{\texttt{peliculas} no es \texttt{null} y cada película tiene rellena su lista de actores. En la versión con límite, \texttt{maxActores} $\ge 0$.}
+{\texttt{th}, \texttt{keys} y \texttt{adjList} describen el grafo de los primeros \texttt{maxActores} actores encontrados (todos, en la versión sin límite); solo se conservan las relaciones entre actores incluidos. Cada actor tiene un único identificador entre $0$ y $V-1$; \texttt{adjList[i]} no tiene repetidos ni contiene a $i$, y la relación es simétrica. Si \texttt{maxActores} es negativo, lanza \texttt{IllegalArgumentException}.}
+\algoritmo{(1) recorrer todas las películas y, por cada actor que no esté en \texttt{th} mientras no se haya llegado al límite, asignarle como identificador el número de actores registrados hasta ese momento; (2) rellenar \texttt{keys} invirtiendo \texttt{th}; (3) crear un \texttt{HashSet} vacío por actor; (4) por cada película, para cada pareja de actores incluidos $a < b$, añadir $b$ al conjunto de $a$ y $a$ al de $b$ (el conjunto descarta los repetidos); (5) copiar cada conjunto a su lista de \texttt{adjList}.}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{p{5.2cm} p{8cm}}
+\toprule
+Caso & Resultado esperado \\
+\midrule
+Lista de películas vacía & grafo sin actores ni relaciones \\
+Película con un solo actor & el actor está en el grafo y no tiene vecinos \\
+Dos actores que coinciden en tres películas & una única relación entre ellos \\
+Película con 4 actores & cada actor tiene 3 vecinos; 6 relaciones \\
+Grafo de varias películas & relación simétrica y sin bucles \\
+\texttt{maxActores} = 0 & grafo vacío \\
+\texttt{maxActores} = 2 con una película de 3 actores & 2 actores y una relación \\
+\texttt{maxActores} negativo & \texttt{IllegalArgumentException} \\
+\bottomrule
+\end{tabular}
+\caption{Casos de prueba de \texttt{crearGrafo}.}
+\end{table}
+
+\coste{pasos (1) y (2): $O(P \cdot K + V)$. Paso (3): $O(V)$. Paso (4): para cada película se recorren todas las parejas de sus actores, como mucho $K^2$, con inserciones $O(1)$ en media $\Rightarrow O(P \cdot K^2)$. Paso (5): copiar los conjuntos cuesta $O(V+E)$. El paso dominante es el (4), así que el coste es $O(P \cdot K^2)$ en media, frente al $O(P \cdot K^2 \cdot g)$ de la versión con \texttt{contains} de la práctica 3.}
+
+% -----------------------------------------------------------------------------
+\section{\label{pageRank}pageRank}
+\espec{el grafo está creado.}
+{devuelve un \texttt{HashMap} con una entrada por cada actor del grafo, cuyo valor es su PageRank calculado con $d = 0{,}85$ hasta que la suma de las diferencias entre dos iteraciones sea menor que $0{,}0001$. Todos los valores son positivos y suman 1. Si el grafo no tiene actores, el \texttt{HashMap} está vacío. El atributo \texttt{iteraciones} queda con el número de iteraciones realizadas. El grafo no se modifica.}
+\algoritmo{se crea el vector \texttt{actual} con el valor $1/N$ para todos los actores. En cada iteración: (1) se suma en $S$ el valor de los actores sin vecinos; (2) se crea \texttt{siguiente} con el valor base $(1-d)/N + d \cdot S/N$ en todas las posiciones; (3) cada actor con vecinos reparte $d \cdot PR/C$ a cada uno de ellos; (4) se calcula la suma de las diferencias entre \texttt{siguiente} y \texttt{actual} y se sustituye \texttt{actual} por \texttt{siguiente}. Se repite hasta que la diferencia es menor que el umbral. Al final se pasan los valores a un \texttt{HashMap}, usando \texttt{keys} para obtener el nombre de cada actor.}
+
+Los casos con un resultado exacto conocido permiten comprobar que los valores son correctos y no solo que tienen sentido. En el grafo estrella, un actor $C$ relacionado con tres actores $H_1$, $H_2$ y $H_3$ que no tienen más relaciones, los valores exactos se obtienen resolviendo las ecuaciones:
+\[
+PR(C) = \frac{0{,}15}{4} + 0{,}85 \cdot 3 \cdot PR(H), \qquad PR(H) = \frac{0{,}15}{4} + 0{,}85 \cdot \frac{PR(C)}{3}
+\]
+de donde $PR(C) = 0{,}133125 / 0{,}2775 \approx 0{,}4797$ y $PR(H) = (1 - PR(C))/3 \approx 0{,}1734$.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{p{5.2cm} p{8cm}}
+\toprule
+Caso & Resultado esperado \\
+\midrule
+Grafo vacío & \texttt{HashMap} vacío \\
+Un solo actor & PageRank 1 \\
+Dos actores sin relación (sumideros) & 0{,}5 cada uno \\
+Dos actores relacionados & 0{,}5 cada uno \\
+Grafo completo de 4 actores & 0{,}25 cada uno \\
+Grafo estrella (centro y 3 actores) & centro $\approx$ 0{,}4797; los otros $\approx$ 0{,}1734 \\
+Grafo de varias películas con un sumidero & suma 1; actores simétricos con el mismo valor; el de más relaciones, el mayor \\
+Dos llamadas seguidas & mismo resultado; el grafo no cambia \\
+Datos completos & un valor por actor, todos positivos, suma 1 \\
+\bottomrule
+\end{tabular}
+\caption{Casos de prueba de \texttt{pageRank}.}
+\end{table}
+
+\coste{crear y rellenar los vectores es $O(V)$. Cada iteración recorre los $V$ actores en los pasos (1), (2) y (4), y en el paso (3) recorre cada lista de vecinos una vez, $2E$ entradas en total $\Rightarrow O(V+E)$ por iteración. Con $k$ iteraciones, más $O(V)$ para construir el \texttt{HashMap} final, el coste es $O(k(V+E))$. Con nuestros datos $k$ vale 24 o 25 y no crece con el tamaño del grafo, por lo que en la práctica el coste es lineal en $V+E$.}
+
+% -----------------------------------------------------------------------------
+\section{\label{buscarActores}buscarActores}
+\espec{el grafo está creado y \texttt{actores} no es \texttt{null}.}
+{devuelve una lista con un \texttt{Par} por cada nombre de \texttt{actores} que esté en el grafo, con su PageRank, ordenada de mayor a menor PageRank; a igual PageRank, por orden alfabético del nombre. Los nombres que no están en el grafo se ignoran. El grafo no se modifica.}
+\algoritmo{se calcula el PageRank de todos los actores con \texttt{pageRank}. Se recorre la lista de nombres y, para cada uno que esté en el resultado, se añade un \texttt{Par} con su valor. Por último se ordena la lista con \texttt{Collections.sort}, que usa el \texttt{compareTo} de \texttt{Par}.}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{p{5.2cm} p{8cm}}
+\toprule
+Caso & Resultado esperado \\
+\midrule
+Lista vacía & lista vacía \\
+Actor que no está en el grafo & se ignora; solo se devuelven los existentes \\
+Grafo estrella, nombres desordenados & el centro primero; valores de mayor a menor \\
+Grafo completo (todos iguales) & orden alfabético: A, B, C, D \\
+Subconjunto de actores & solo se devuelven los pedidos \\
+Grafo del enunciado (sección \ref{pruebas}) & orden de mayor a menor PageRank \\
+Datos completos (5 actores conocidos) & los 5 actores, de mayor a menor PageRank \\
+\bottomrule
+\end{tabular}
+\caption{Casos de prueba de \texttt{buscarActores}.}
+\end{table}
+
+\coste{\texttt{pageRank} cuesta $O(k(V+E))$. Recorrer los $n$ nombres con consultas $O(1)$ al \texttt{HashMap} cuesta $O(n)$ y ordenarlos $O(n \log n)$. En total, $O(k(V+E) + n \log n)$. Como $n \le V$ en cuanto se eliminan los nombres que no están, el término dominante suele ser el de \texttt{pageRank}.}
+
+% -----------------------------------------------------------------------------
+\section{\label{auxiliares}Métodos auxiliares}
+
+El enunciado no pide estos métodos, pero se especifican igualmente para que todo el código entregado esté documentado.
+
+\subsection*{\texttt{compareTo} (\texttt{Par})}
+\espec{\texttt{otro} no es \texttt{null} y los dos pares tienen nombre y PageRank.}
+{devuelve un número negativo si este par va antes que \texttt{otro}, es decir, si tiene mayor PageRank o, con el mismo PageRank, un nombre alfabéticamente menor; positivo si va después y 0 si son iguales.}
+\noindent\textbf{Casos de prueba:} PageRank mayor (va antes); PageRank menor (va después); mismo PageRank (decide el nombre). Se comprueba a través de \texttt{buscarActores}.
+\coste{$O(1)$ si los PageRank son distintos; con el mismo valor, la comparación de los nombres es lineal en su longitud.}
+
+\subsection*{\texttt{numAristas} (\texttt{Graph})}
+\espec{el grafo está creado.}
+{devuelve $E$, el número de relaciones distintas: la suma de los tamaños de \texttt{adjList} dividida entre 2, ya que cada relación aparece en la lista de sus dos actores.}
+\coste{un recorrido por las $V$ listas $\Rightarrow O(V)$, ya que \texttt{size()} es $O(1)$.}
+
+% -----------------------------------------------------------------------------
+\section{\label{tablaResumen}Resumen de costes}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{l l l}
+\toprule
+Método & Coste & Observaciones \\
+\midrule
+\texttt{crearGrafo} & $O(P \cdot K^2)$ & en media, con \texttt{HashSet} \\
+\texttt{pageRank} & $O(k(V+E))$ & $k$ = 24--25 con nuestros datos \\
+\texttt{buscarActores} & $O(k(V+E) + n \log n)$ & dominado por \texttt{pageRank} \\
+\texttt{numAristas} & $O(V)$ & \\
+\texttt{Par.compareTo} & $O(1)$ & salvo empate en PageRank \\
+\bottomrule
+\end{tabular}
+\caption{Costes de los métodos nuevos o modificados.}
+\end{table}
+
+\section{\label{pruebas}Pruebas realizadas}
+
+\subsection*{Pruebas JUnit}
+
+Las pruebas con JUnit 5 están en la clase \texttt{GraphTest}. La mayoría construyen a mano grafos pequeños a partir de películas inventadas, de modo que el resultado se conoce de antemano. Cubren todos los casos de las tablas anteriores: grafo vacío, un solo actor, actores que coinciden en varias películas, grafo completo, grafo estrella, actores sin vecinos, límite de actores, lista vacía, actores inexistentes, empates y subconjuntos.
+
+La prueba \texttt{pageRankConDatosCompletos} carga además el conjunto de datos completo, construye el grafo y comprueba que hay un valor por actor, que todos son positivos y que suman 1. También pasa a \texttt{buscarActores} cinco actores conocidos y comprueba que los devuelve ordenados. Las 19 pruebas se superan.
+
+\subsection*{Grafo pequeño comentado}
+
+La clase \texttt{PruebaCorreccion} construye el grafo de tres películas: la primera con los actores A, B y C, la segunda con C y D, y la tercera solo con E. Así se tienen las relaciones A--B, A--C, B--C y C--D, y E queda sin vecinos. El programa muestra el grafo, comprueba los resultados y muestra la salida de \texttt{buscarActores}:
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{l c r l}
+\toprule
+Actor & Vecinos & PageRank & Comentario \\
+\midrule
+C & 3 & 0{,}3535 & el más relacionado \\
+A & 2 & 0{,}2370 & igual que B, por simetría \\
+B & 2 & 0{,}2370 & igual que A, por simetría \\
+D & 1 & 0{,}1363 & solo relacionado con C \\
+E & 0 & 0{,}0361 & sin vecinos (sumidero) \\
+\bottomrule
+\end{tabular}
+\caption{Resultado de \texttt{buscarActores} con el grafo pequeño (18 iteraciones).}
+\end{table}
+
+Los valores suman 1 y tienen sentido. C es el que más relaciones tiene. D, aunque tiene un solo vecino, recibe más que E porque ese vecino es el actor más importante. E solo recibe la parte fija y la de los sumideros, que es lo mínimo que puede tener un actor.
+
+\subsection*{Datos completos}
+
+Con los 54 ficheros (de 1970 a 2023), \texttt{pageRank} necesita 24 iteraciones. Los valores van desde $1{,}5 \cdot 10^{-6}$ hasta $2{,}1 \cdot 10^{-4}$, alrededor del valor medio $1/V \approx 9{,}7 \cdot 10^{-6}$, y suman 1. La llamada a \texttt{buscarActores} de la prueba JUnit devuelve:
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{l r r}
+\toprule
+Actor & Compañeros de reparto & PageRank \\
+\midrule
+Penélope Cruz & 707 & 0{,}00009405 \\
+Charlize Theron & 743 & 0{,}00008834 \\
+Javier Bardem & 485 & 0{,}00006979 \\
+Karra Elejalde & 309 & 0{,}00005543 \\
+An So-yo & 1 & 0{,}00000991 \\
+\bottomrule
+\end{tabular}
+\caption{\texttt{buscarActores} con cinco actores del conjunto de datos completo.}
+\end{table}
+
+Es interesante que Penélope Cruz quede por delante de Charlize Theron aunque tenga menos compañeros de reparto: PageRank no solo cuenta las relaciones, sino también la importancia de los actores con los que se relaciona. An So-yo, que en la práctica 3 resultó no estar conectada con Charlize Theron, tiene un único compañero y un valor cercano al mínimo.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{c l r r}
+\toprule
+Posición & Actor & Compañeros & PageRank \\
+\midrule
+1 & Gérard Depardieu & 1\,824 & 0{,}000211 \\
+2 & Samuel L. Jackson & 1\,677 & 0{,}000201 \\
+3 & Stellan Skarsgård & 1\,472 & 0{,}000178 \\
+4 & Robert De Niro & 1\,398 & 0{,}000162 \\
+5 & Willem Dafoe & 1\,273 & 0{,}000156 \\
+6 & Liam Neeson & 1\,213 & 0{,}000156 \\
+7 & Morgan Freeman & 1\,273 & 0{,}000152 \\
+8 & Robert Downey Jr. & 1\,321 & 0{,}000149 \\
+9 & Matt Damon & 1\,253 & 0{,}000147 \\
+10 & Max von Sydow & 1\,149 & 0{,}000147 \\
+\bottomrule
+\end{tabular}
+\caption{Los diez actores con mayor PageRank del conjunto de datos completo.}
+\end{table}
+
+Los primeros puestos los ocupan actores con carreras muy largas y muchas películas, lo que es coherente con el significado de PageRank. De nuevo el orden no coincide exactamente con el número de compañeros: Liam Neeson, con 1\,213, queda por delante de Morgan Freeman y de Robert Downey Jr., que tienen más.
+
+Los casos de prueba de cada método se detallan en las tablas de las secciones anteriores de este capítulo.
+
+% =============================================================================
+\chapter{\label{cap:codigo}Código}
+Para una mejor lectura del código, se facilita el enlace al GitHub público:
+\begin{itemize}
+\item Práctica 4 (este trabajo): \url{https://github.com/erasmosee/EDA_Practica4_Grafos}
+\item Práctica 3 (base de la que se parte): \url{https://github.com/erasmosee/EDA_Practica3_Pilas_Colas}
+\end{itemize}
+
+A continuación se incluye el código de los métodos descritos en el capítulo \ref{cap:metodos}, en el mismo orden. El código de los recorridos en anchura no ha cambiado y se encuentra en la memoria de la práctica 3.
+
+\section{\texttt{crearGrafo}}
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Java]
+public void crearGrafo(OrderedDoubleLinkedList<Pelicula> peliculas) {
+  crearGrafo(peliculas, Integer.MAX_VALUE);
+}
+
+public void crearGrafo(OrderedDoubleLinkedList<Pelicula> peliculas, int maxActores) {
+  if (maxActores < 0) {
+    throw new IllegalArgumentException("El numero maximo de actores no puede ser negativo.");
+  }
+  th = new HashMap<>();
+  for (Pelicula pelicula : peliculas) {
+    for (Actor actor : pelicula.getActorLinkedList()) {
+      String nombreActor = actor.getName();
+      if (!th.containsKey(nombreActor) && th.size() < maxActores) {
+        th.put(nombreActor, th.size());
+      }
+    }
+  }
+
+  keys = new String[th.size()];
+  for (String k : th.keySet()) {
+    keys[th.get(k)] = k;
+  }
+
+  HashSet<Integer>[] vecinos = new HashSet[th.size()];
+  for (int i = 0; i < vecinos.length; i++) {
+    vecinos[i] = new HashSet<>();
+  }
+
+  for (Pelicula pelicula : peliculas) {
+    for (Actor actorA : pelicula.getActorLinkedList()) {
+      Integer a = th.get(actorA.getName());
+      if (a == null) {
+        continue;
+      }
+      for (Actor actorB : pelicula.getActorLinkedList()) {
+        Integer b = th.get(actorB.getName());
+        if (b != null && a.intValue() < b.intValue()) {
+          vecinos[a].add(b);
+          vecinos[b].add(a);
+        }
+      }
+    }
+  }
+
+  adjList = new ArrayList[th.size()];
+  for (int i = 0; i < adjList.length; i++) {
+    adjList[i] = new ArrayList<>(vecinos[i]);
+  }
+}
+\end{lstlisting}
+\end{minipage}\par
+
+\section{\texttt{pageRank}}
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Java]
+public HashMap<String, Double> pageRank() {
+  HashMap<String, Double> resultado = new HashMap<>();
+  int cantidad = keys.length;
+  iteraciones = 0;
+  if (cantidad == 0) {
+    return resultado;
+  }
+  double[] actual = new double[cantidad];
+  Arrays.fill(actual, 1.0 / cantidad);
+
+  while (true) {
+    iteraciones++;
+    double sumideroSinEnlaces = 0.0;
+    for (int origen = 0; origen < cantidad; origen++) {
+      if (adjList[origen].isEmpty()) {
+        sumideroSinEnlaces += actual[origen];
+      }
+    }
+
+    double[] siguiente = new double[cantidad];
+    double base = (1.0 - AMORTIGUACION_POR_DEFECTO) / cantidad
+        + AMORTIGUACION_POR_DEFECTO * sumideroSinEnlaces / cantidad;
+    Arrays.fill(siguiente, base);
+
+    for (int origen = 0; origen < cantidad; origen++) {
+      if (!adjList[origen].isEmpty()) {
+        double aporte = AMORTIGUACION_POR_DEFECTO * actual[origen]
+            / adjList[origen].size();
+        for (int destino : adjList[origen]) {
+          siguiente[destino] += aporte;
+        }
+      }
+    }
+
+    double diferencia = 0.0;
+    for (int i = 0; i < cantidad; i++) {
+      diferencia += Math.abs(siguiente[i] - actual[i]);
+    }
+    actual = siguiente;
+    if (diferencia < TOLERANCIA_POR_DEFECTO) {
+      break;
+    }
+  }
+
+  for (int i = 0; i < cantidad; i++) {
+    resultado.put(keys[i], actual[i]);
+  }
+  return resultado;
+}
+\end{lstlisting}
+\end{minipage}\par
+
+\section{\texttt{buscarActores}}
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Java]
+public ArrayList<Par> buscarActores(ArrayList<String> actores) {
+  HashMap<String, Double> ranking = pageRank();
+  ArrayList<Par> resultado = new ArrayList<>();
+  for (String nombre : actores) {
+    Double valor = ranking.get(nombre);
+    if (valor != null) {
+      resultado.add(new Par(nombre, valor));
+    }
+  }
+  Collections.sort(resultado);
+  return resultado;
+}
+\end{lstlisting}
+\end{minipage}\par
+
+\section{\texttt{Par}}
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Java]
+public class Par implements Comparable<Par> {
+  public String actor;
+  public Double pageRank;
+
+  public Par(String actor, Double pageRank) {
+    this.actor = actor;
+    this.pageRank = pageRank;
+  }
+
+  @Override
+  public int compareTo(Par otro) {
+    if (pageRank > otro.pageRank) {
+      return -1;
+    }
+    if (pageRank < otro.pageRank) {
+      return 1;
+    }
+    return actor.compareTo(otro.actor);
+  }
+}
+\end{lstlisting}
+\end{minipage}\par
+
+\section{\texttt{numAristas}}
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Java]
+public int numAristas() {
+  int total = 0;
+  for (ArrayList<Integer> lista : adjList) {
+    total += lista.size();
+  }
+  return total / 2;
+}
+\end{lstlisting}
+\end{minipage}\par
+
+\section{Medición de tiempos (\texttt{PruebaPageRank})}
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Java]
+for (int i = 0; i < NUMERO_PRUEBAS; i++) {
+  int maxActores = (int) ((long) totalActores * (i + 1) / NUMERO_PRUEBAS);
+  Graph grafo = new Graph();
+  grafo.crearGrafo(peliculas, maxActores);
+  ArrayList<String> nombresActores = new ArrayList<>(Arrays.asList(grafo.keys));
+
+  for (int k = 0; k < CALENTAMIENTO; k++) {
+    grafo.buscarActores(nombresActores);
+  }
+
+  long[] tiempos = new long[REPETICION_CADA_PRUEBA];
+  long suma = 0;
+  for (int k = 0; k < REPETICION_CADA_PRUEBA; k++) {
+    long inicio = System.nanoTime();
+    grafo.buscarActores(nombresActores);
+    tiempos[k] = System.nanoTime() - inicio;
+    suma += tiempos[k];
+  }
+  Arrays.sort(tiempos);
+  double mediaMs = suma / (double) REPETICION_CADA_PRUEBA / 1_000_000.0;
+  double medianaMs = tiempos[REPETICION_CADA_PRUEBA / 2] / 1_000_000.0;
+  double minimoMs = tiempos[0] / 1_000_000.0;
+  // se muestran V, E, iteraciones, media, mediana y minimo
+}
+\end{lstlisting}
+\end{minipage}\par
+
+
+% =============================================================================
+\chapter{Conclusiones}
+
+La práctica nos ha servido para ver un uso del grafo distinto al de la práctica 3. Allí el grafo se recorría desde un actor hasta encontrar otro; aquí todos los actores se actualizan a la vez en cada iteración, y el resultado es un valor para cada actor que resume su posición en toda la red.
+
+También hemos comprobado la utilidad de los identificadores numéricos de la representación propuesta. Gracias a ellos, todo el cálculo se hace con vectores de \texttt{double}, y los nombres solo se usan al principio y al final.
+
+Por último, hemos visto que el número de relaciones de un actor no lo es todo: PageRank premia las relaciones con actores que a su vez son importantes, y por eso el orden de la clasificación no coincide exactamente con el número de compañeros de reparto.
+
+\section{\label{resultados}Eficiencia y resultados experimentales}
+
+\subsection{Datos procesados}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{l r}
+\toprule
+Magnitud & Valor \\
+\midrule
+Ficheros leídos (años 1970--2023) & 54 \\
+Películas ($P$) & 106\,926 \\
+Actores ($V$) & 102\,689 \\
+Relaciones distintas ($E$) & 2\,913\,009 \\
+Actores sin vecinos & 2\,102 \\
+Mayor número de compañeros de un actor & 1\,824 \\
+Tiempo de lectura de los ficheros (ms) & 5\,647 \\
+Tiempo de \texttt{crearGrafo} (ms) & 2\,123--2\,257 \\
+Iteraciones de PageRank & 24 \\
+\bottomrule
+\end{tabular}
+\caption{Tamaño del grafo y tiempos de carga y construcción.}
+\end{table}
+
+\subsection{Tiempo de \texttt{buscarActores} según el tamaño del grafo}
+
+Para medir cómo crece el tiempo con el tamaño del grafo, \texttt{PruebaPageRank} construye primero el grafo completo para saber cuántos actores hay en total. Después construye diez grafos con el 10\,\%, 20\,\%, \ldots, 100\,\% de los actores, usando la versión de \texttt{crearGrafo} con límite.
+
+Para cada grafo se llama a \texttt{buscarActores} con todos sus actores, de modo que se mide el cálculo del PageRank y la ordenación completa. Primero se hacen 5 llamadas de calentamiento que no se miden, para que la máquina virtual de Java tenga tiempo de compilar y optimizar el código. Después se miden 50 llamadas con \texttt{System.nanoTime} y se dan la media, la mediana y el mínimo. En total se miden 500 llamadas, más 50 de calentamiento.
+
+Las mediciones se han hecho en una máquina virtual Linux con Java 21 y 2 núcleos (Intel Xeon a 2,3 GHz). La ejecución completa, incluida la lectura de los ficheros, tardó unos 5 minutos y medio.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{r r r r r r}
+\toprule
+$V$ & $E$ & Iteraciones & Media (ms) & Mediana (ms) & Mínimo (ms) \\
+\midrule
+10\,268 & 283\,402 & 25 & 44{,}4 & 43{,}4 & 32{,}6 \\
+20\,537 & 625\,576 & 25 & 77{,}4 & 80{,}0 & 63{,}5 \\
+30\,806 & 1\,017\,816 & 25 & 218{,}5 & 175{,}7 & 110{,}1 \\
+41\,075 & 1\,452\,908 & 25 & 400{,}6 & 427{,}8 & 271{,}4 \\
+51\,344 & 1\,839\,213 & 25 & 598{,}7 & 623{,}0 & 412{,}2 \\
+61\,613 & 2\,152\,993 & 24 & 643{,}5 & 677{,}8 & 383{,}1 \\
+71\,882 & 2\,405\,635 & 24 & 795{,}2 & 820{,}6 & 557{,}6 \\
+82\,151 & 2\,614\,641 & 24 & 873{,}7 & 835{,}7 & 670{,}4 \\
+92\,420 & 2\,785\,456 & 24 & 1\,000{,}7 & 969{,}4 & 736{,}1 \\
+102\,689 & 2\,913\,009 & 24 & 956{,}6 & 934{,}3 & 616{,}5 \\
+\bottomrule
+\end{tabular}
+\caption{Tiempo de \texttt{buscarActores} con todos los actores, para grafos de tamaño creciente (50 mediciones por tamaño).}
+\end{table}
+
+\subsection{Discusión}
+
+\textbf{Resultado principal.} Con el conjunto de datos completo, calcular el PageRank de los 102\,689 actores y ordenarlos tarda \textbf{menos de un segundo} (mediana de 934 ms). Es menos de la mitad de lo que cuesta construir el grafo (unos 2{,}2 s) y una sexta parte de lo que cuesta leer los ficheros.
+
+\textbf{El número de iteraciones no depende del tamaño.} En todos los tamaños hacen falta 24 o 25 iteraciones. Por eso el término $k$ del coste $O(k(V+E))$ se comporta como una constante, y el tiempo depende sobre todo de $V+E$. Con el grafo completo, dividiendo el tiempo total entre las 24 iteraciones salen menos de 40 ms por iteración, en cada una de las cuales se recorren casi seis millones de entradas de \texttt{adjList}.
+
+\textbf{Crecimiento del tiempo.} Del grafo más pequeño al completo, $V+E$ se multiplica por unos 10 y la mediana del tiempo por unos 21. El tiempo crece algo más deprisa de lo que predice el coste $O(k(V+E))$. Hay dos motivos:
+\begin{itemize}
+    \item \textbf{La ordenación}, que cuesta $O(n \log n)$ y aquí se hace con todos los actores.
+    \item \textbf{La memoria caché del procesador.} Con grafos pequeños, los vectores \texttt{actual} y \texttt{siguiente} y las listas de vecinos caben en la caché y cada acceso es muy rápido. Con grafos grandes no caben, y como cada actor reparte su valor a vecinos repartidos por todo el vector, muchos accesos van a la memoria principal, que es mucho más lenta.
+\end{itemize}
+
+\textbf{Variabilidad.} En un mismo tamaño, la diferencia entre el mínimo y la media llega a ser del 50\,\%, y el grafo completo resultó un poco más rápido que el del 90\,\%. Se debe a factores ajenos al algoritmo, como la recolección de basura de Java (cada iteración crea un vector nuevo) o la carga de la máquina. Por eso se hacen 50 mediciones por tamaño y se da la mediana, que se ve menos afectada que la media por las mediciones anómalas.
+
+\textbf{Posibles mejoras.}
+\begin{itemize}
+    \item \textbf{Guardar el PageRank} para no recalcularlo en cada consulta (sección \ref{alternativas}). Para consultas repetidas sobre el mismo grafo, sería la mejora más importante.
+    \item \textbf{Reutilizar los dos vectores} en lugar de crear uno nuevo en cada iteración, intercambiándolos. Reduciría el trabajo del recolector de basura.
+    \item \textbf{Calcular $S$ con una lista de los sumideros}, que solo se recorrería una vez, en lugar de recorrer los $V$ actores en cada iteración.
+\end{itemize}
+
+\section{\label{dificultades}Dificultades}
+
+\begin{itemize}
+    \item \textbf{Actores sin vecinos.} La fórmula del enunciado no indica qué hacer con ellos, y si no se tratan su valor se pierde y la suma deja de ser 1. Lo resolvimos repartiendo su valor entre todos los actores.
+    \item \textbf{Cómo comprobar que el resultado es correcto.} Con el conjunto de datos completo solo se puede comprobar que los valores tienen sentido. Para comprobar que son exactos buscamos grafos pequeños con solución conocida (grafo completo, grafo estrella) y calculamos sus valores a mano.
+    \item \textbf{Medir los tiempos.} En las primeras mediciones los resultados variaban mucho y la media se calculaba con números enteros, perdiendo los decimales. Lo corregimos midiendo con \texttt{System.nanoTime}, añadiendo llamadas de calentamiento y dando también la mediana y el mínimo.
+    \item \textbf{Tamaños de grafo repetidos.} Al principio los tamaños de prueba eran fijos (de 10\,000 en 10\,000 actores), y si el total era menor, los últimos grafos habrían sido iguales. Ahora los tamaños se calculan como porcentajes del total de actores.
+\end{itemize}
+
+\end{document}
