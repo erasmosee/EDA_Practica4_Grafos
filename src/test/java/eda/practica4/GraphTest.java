@@ -68,7 +68,7 @@ public class GraphTest {
     // ---------------------------------------------------------------------
 
     @Test
-    void grafoCompletoTodosIguales() {
+    void todosValenIgualEnUnGrafoCompleto() {
         HashMap<String, Double> pr = grafo(pelicula("A", "B", "C", "D")).pageRank();
         for (double v : pr.values()) {
             assertEquals(0.25, v, TOL);
@@ -76,7 +76,7 @@ public class GraphTest {
     }
 
     @Test
-    void grafoEstrella() {
+    void grafoEstrellaDaLosValoresCalculadosAMano() {
         // Centro C unido a tres actores que solo se relacionan con C.
         // Valores exactos resolviendo las ecuaciones de PageRank (d = 0.85):
         // PR(C) = 0.0375 + 0.85 * 3 * PR(H), PR(H) = 0.0375 + 0.85 * PR(C) / 3
@@ -90,7 +90,7 @@ public class GraphTest {
     }
 
     @Test
-    void grafoMixtoSumaUnoYRespetaSimetria() {
+    void valoresSumanUnoConUnActorSinVecinos() {
         Graph g = grafo(pelicula("A", "B", "C"), pelicula("C", "D"), pelicula("E"));
         HashMap<String, Double> pr = g.pageRank();
         assertEquals(5, pr.size());
@@ -107,7 +107,7 @@ public class GraphTest {
     // ---------------------------------------------------------------------
 
     @Test
-    void buscarActoresEmpateOrdenaPorNombre() {
+    void empateEnPageRankSeOrdenaPorNombre() {
         Graph g = grafo(pelicula("D", "B", "A", "C"));
         ArrayList<Par> r = g.buscarActores(lista("D", "C", "B", "A"));
         assertEquals("A", r.get(0).actor);
@@ -121,7 +121,7 @@ public class GraphTest {
     // ---------------------------------------------------------------------
 
     @Test
-    void pageRankConDatosCompletos() throws IOException {
+    void compruebaPageRankConDatosCompletos() throws IOException {
         OrderedDoubleLinkedList<Actor> actores = new OrderedDoubleLinkedList<>();
         OrderedDoubleLinkedList<Pelicula> peliculas = new OrderedDoubleLinkedList<>();
         new LectorPeliculasActores().leerCarpeta(Utils.cargarPropiedad("datos.ruta"),
