@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Queue;
 
@@ -27,6 +28,8 @@ public class Graph {
     // Para cada identificador, los identificadores de los actores con los que
     // ha compartido alguna pelicula (sin repetidos).
     ArrayList<Integer>[] adjList;
+    // Numero de iteraciones que necesito la ultima llamada a pageRank().
+    int iteraciones;
 
     public Graph() {
         th = new HashMap<>();
@@ -35,8 +38,8 @@ public class Graph {
     }
 
     /**
-     * <b>O(sum(k_p^2) * g)</b>: k_p actores de la pelicula p y g el grado
-     * maximo del grafo (coste de contains).
+     * <b>O(sum(k_p^2))</b> en media: k_p actores de la pelicula p. Evitar
+     * repetidos cuesta O(1) gracias a un HashSet por actor.
      *
      * Pre: peliculas no es null y cada pelicula tiene su lista de actores.
      * Post: th, keys y adjList describen el grafo; adjList[i] no tiene
@@ -83,10 +86,11 @@ public class Graph {
             keys[th.get(k)] = k;
         }
 
-        // Paso 3: llenar “adjList” con una lista vacia por actor.
-        adjList = new ArrayList[th.size()];
-        for (int i = 0; i < adjList.length; i++) {
-            adjList[i] = new ArrayList<>();
+        // Paso 3: un HashSet de vecinos por actor. Comprobar si un vecino ya
+        // esta es O(1) en media (con ArrayList.contains seria O(grado)).
+        HashSet<Integer>[] vecinos = new HashSet[th.size()];
+        for (int i = 0; i < vecinos.length; i++) {
+            vecinos[i] = new HashSet<>();
         }
 
         // Ahora conectamos a los actores que salen en la misma pelicula.
@@ -102,17 +106,35 @@ public class Graph {
                     // Lo comparamos con los otros actores de la pelicula.
                     Integer b = th.get(actorB.getName());
 
-                    // Como los numeros son distintos, uno sera menor que el otro.
-                    // Asi no repetimos la misma pareja.
-                    if (b != null && a < b) {
-                        if (!adjList[a].contains(b)) {
-                            adjList[a].add(b);
-                            adjList[b].add(a);
-                        }
+                    // Solo una vez por pareja (a < b); el HashSet evita repetidos
+                    // si coinciden en mas de una pelicula.
+                    if (b != null && a.intValue() < b.intValue()) {
+                        vecinos[a].add(b);
+                        vecinos[b].add(a);
                     }
                 }
             }
         }
+
+        // Paso 4: pasamos los vecinos a "adjList", que se recorre mas rapido.
+        adjList = new ArrayList[th.size()];
+        for (int i = 0; i < adjList.length; i++) {
+            adjList[i] = new ArrayList<>(vecinos[i]);
+        }
+    }
+
+    /**
+     * <b>O(V)</b>: numero de aristas del grafo. Como no es dirigido, cada
+     * arista aparece en la lista de sus dos extremos.
+     *
+     * @return numero de aristas
+     */
+    public int numAristas() {
+        int total = 0;
+        for (ArrayList<Integer> lista : adjList) {
+            total += lista.size();
+        }
+        return total / 2;
     }
 
     /**
@@ -126,6 +148,7 @@ public class Graph {
     public HashMap<String, Double> pageRank() {
         HashMap<String, Double> resultado = new HashMap<>();
         int cantidad = keys.length;
+        iteraciones = 0;
 
         // Si no hay actores, no hay nada que calcular.
         if (cantidad == 0) {
@@ -137,6 +160,7 @@ public class Graph {
         Arrays.fill(actual, 1.0 / cantidad);
 
         while (true) {
+            iteraciones++;
             // Si un actor no tiene vecinos lo llaman sumidero.
             double sumideroSinEnlaces = 0.0;
 
@@ -184,6 +208,33 @@ public class Graph {
             resultado.put(keys[i], actual[i]);
         }
 
+        return resultado;
+    }
+
+    /**
+     * <b>O(k(V + E) + n log n)</b>: k iteraciones de pageRank y n actores
+     * pedidos.
+     *
+     * Pre: el grafo esta creado y actores no es null.
+     * Post: lista con los actores pedidos que estan en el grafo, ordenada de
+     * mayor a menor PageRank (a igual PageRank, por nombre). Los actores que
+     * no estan en el grafo se ignoran.
+     *
+     * @param actores nombres de los actores que se quieren ordenar
+     * @return pares actor/PageRank ordenados de mayor a menor PageRank
+     */
+    public ArrayList<Par> buscarActores(ArrayList<String> actores) {
+        HashMap<String, Double> ranking = pageRank();
+        ArrayList<Par> resultado = new ArrayList<>();
+
+        for (String nombre : actores) {
+            Double valor = ranking.get(nombre);
+            if (valor != null) {
+                resultado.add(new Par(nombre, valor));
+            }
+        }
+
+        Collections.sort(resultado);
         return resultado;
     }
 
