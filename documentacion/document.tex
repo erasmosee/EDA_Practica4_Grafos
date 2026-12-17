@@ -113,44 +113,58 @@ Las operaciones de \texttt{HashMap} y \texttt{HashSet} (\texttt{get}, \texttt{pu
 
 Las clases nuevas son \texttt{Par}, que asocia un actor con su PageRank y define el orden de la consulta, y las clases de prueba \texttt{PruebaPageRank} (mediciones de tiempo), \texttt{PruebaCorreccion} (ejemplo pequeño comentado) y \texttt{GraphTest} (pruebas JUnit). En \texttt{Graph} se añaden \texttt{pageRank}, \texttt{buscarActores} y \texttt{numAristas}, y el atributo \texttt{iteraciones}.
 
-En el diagrama, la visibilidad se indica con $+$ (público), $-$ (privado), $*$ (protegido) y $\sim$ (paquete).
+Para que se pueda leer, el diagrama completo se divide en tres figuras: las clases de esta práctica (figura \ref{fig:diagramaClases}), el modelo de datos y el lector de ficheros (figura \ref{fig:diagramaModelo}) y la jerarquía de listas de la práctica 2 (figura \ref{fig:diagramaListas}). Se muestran todos los atributos y métodos de cada clase.
 
-\begin{figure}[htbp]
-\centering
-\resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[
-    font=\small\sffamily,
+En los diagramas, la visibilidad se indica con $+$ (público), $-$ (privado), $\#$ (protegido) y $\sim$ (paquete), y los miembros estáticos van subrayados.
+
+\tikzset{
     umlclass/.style={
         rectangle split, rectangle split parts=3,
         draw=black, rounded corners=1pt, fill=blue!3,
-        text width=7.6cm, align=left, inner sep=4pt
+        align=left, inner sep=4pt, font=\scriptsize\sffamily
     },
-    umlnote/.style={
-        draw=black!70, dashed, fill=yellow!10, text width=7.6cm,
-        align=left, inner sep=6pt, rounded corners=2pt, font=\footnotesize\sffamily
+    umliface/.style={
+        rectangle split, rectangle split parts=2,
+        draw=black, rounded corners=1pt, fill=green!4,
+        align=left, inner sep=4pt, font=\scriptsize\sffamily
     },
-    dependency/.style={-{Latex[length=6pt, width=4pt]}, dashed, thick}
-]
+    dependency/.style={-{Latex[length=5pt, width=4pt]}, dashed, thick},
+    herencia/.style={-{Triangle[open, length=7pt, width=7pt]}, thick},
+    realiza/.style={-{Triangle[open, length=7pt, width=7pt]}, dashed, thick},
+    asociacion/.style={-{Latex[length=5pt, width=4pt]}, thick}
+}
+\newcommand{\estatico}[1]{\underline{#1}}
 
-\node[umlclass] (Graph) at (0,0) {
+\begin{figure}[p]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize\sffamily]
+
+\node[umlclass, text width=9.6cm] (Graph) at (0,0) {
     \centering \textbf{Graph}
     \nodepart{second}
+    $\sim$ \estatico{AMORTIGUACION\_POR\_DEFECTO: double = 0.85} \\
+    $\sim$ \estatico{TOLERANCIA\_POR\_DEFECTO: double = 0.0001} \\
     $\sim$ th: HashMap\textless String, Integer\textgreater \\
     $\sim$ keys: String[] \\
     $\sim$ adjList: ArrayList\textless Integer\textgreater[] \\
     $\sim$ iteraciones: int
     \nodepart{third}
+    $+$ Graph() \\
     $+$ crearGrafo(peliculas: OrderedDoubleLinkedList\textless Pelicula\textgreater): void \\
-    $+$ crearGrafo(peliculas: \ldots, maxActores: int): void \\
+    $+$ crearGrafo(peliculas: OrderedDoubleLinkedList\textless Pelicula\textgreater, \\
+    \hspace*{2em}maxActores: int): void \\
     $+$ numAristas(): int \\
     $+$ pageRank(): HashMap\textless String, Double\textgreater \\
     $+$ buscarActores(actores: ArrayList\textless String\textgreater): ArrayList\textless Par\textgreater \\
-    $+$ print(), print(nombre, destino, profundidad) \\
-    $+$ estanConectados(\ldots), estanConectadosBoolean(\ldots) \\
+    $+$ print(): void \\
+    $+$ print(nombre: String, destino: String, profundidad: int): void \\
+    $+$ estanConectados(a1: String, a2: String): ArrayList\textless String\textgreater \\
+    $+$ estanConectadosBoolean(a1: String, a2: String): boolean \\
     $-$ identificador(nombre: String): int
 };
 
-\node[umlclass, right=3cm of Graph.north east, anchor=north west] (Par) {
+\node[umlclass, text width=5.6cm, right=1.6cm of Graph.north east, anchor=north west] (Par) {
     \centering \textbf{Par}
     \nodepart{second}
     $+$ actor: String \\
@@ -159,42 +173,277 @@ En el diagrama, la visibilidad se indica con $+$ (público), $-$ (privado), $*$ 
     $+$ Par(actor: String, pageRank: Double) \\
     $+$ compareTo(otro: Par): int
 };
+\node[font=\scriptsize\sffamily, above=1pt of Par.north east, anchor=south east] {\textless\textless interfaz\textgreater\textgreater\ Comparable\textless Par\textgreater};
 
-\node[umlclass, below=1.6cm of Par] (Pelicula) {
-    \centering \textbf{Pelicula}
-    \nodepart{second}
-    $-$ actorLinkedList: UnorderedDoubleLinkedList\textless Actor\textgreater \\
-    $-$ \ldots
-    \nodepart{third}
-    $+$ getActorLinkedList(): UnorderedDoubleLinkedList\textless Actor\textgreater \\
-    $+$ \ldots
-};
-
-\node[umlclass, below=1.6cm of Graph] (Prueba) {
+\node[umlclass, text width=6.6cm, below=1.2cm of Par] (Prueba) {
     \centering \textbf{PruebaPageRank}
     \nodepart{second}
-    $-$ NUMERO\_PRUEBAS: int \\
-    $-$ REPETICION\_CADA\_PRUEBA: int \\
-    $-$ CALENTAMIENTO: int
+    $-$ \estatico{NUMERO\_PRUEBAS: int = 20} \\
+    $-$ \estatico{REPETICION\_CADA\_PRUEBA: int = 500} \\
+    $-$ \estatico{CALENTAMIENTO: int = 20} \\
+    $-$ \estatico{MOSTRAR\_EJEMPLO: boolean = false} \\
+    $-$ \estatico{ACTORES\_EJEMPLO: int = 5}
     \nodepart{third}
-    $+$ main(args: String[]): void
+    $+$ \estatico{main(args: String[]): void}
 };
 
-\node[umlnote, below=1.6cm of Pelicula] (Nota) {
-    \textbf{Nota:} las listas, \texttt{Actor}, \texttt{LectorPeliculasActores} y \texttt{Utils} son las de las prácticas 2 y 3 (paquete \texttt{codigoAnterior}) y no se vuelven a detallar. Se omiten las clases de prueba \texttt{PruebaCorreccion} y \texttt{GraphTest}.
+\node[umlclass, text width=9.2cm, below=1.4cm of Graph.south west, anchor=north west] (Correccion) {
+    \centering \textbf{PruebaCorreccion}
+    \nodepart{second}
+    $-$ \estatico{EPSILON: double = 1e-9} \\
+    $-$ \estatico{fallos: int = 0}
+    \nodepart{third}
+    $+$ \estatico{main(args: String[]): void} \\
+    $-$ \estatico{pelicula(id: String, nombre: String, actores: String...): Pelicula} \\
+    $-$ \estatico{comprobar(condicion: boolean, descripcion: String): void}
 };
 
-\draw[dependency] (Prueba.north) -- node[right, font=\footnotesize] {crea y consulta} (Graph.south);
-\draw[dependency] (Graph.east |- Par.west) -- node[above, font=\footnotesize] {crea y ordena} (Par.west);
-\draw[dependency] (Graph.east |- Pelicula.west) -- node[above, font=\footnotesize] {usa (recorre actores)} (Pelicula.west);
+\node[umlclass, text width=8.4cm, right=0.8cm of Correccion.north east, anchor=north west] (Test) {
+    \centering \textbf{GraphTest} (JUnit 5)
+    \nodepart{second}
+    $-$ \estatico{TOL: double = 1e-3} \\
+    $-$ \estatico{contadorPeliculas: int = 0}
+    \nodepart{third}
+    $\sim$ todosValenIgualEnUnGrafoCompleto(): void \\
+    $\sim$ grafoEstrellaDaLosValoresCalculadosAMano(): void \\
+    $\sim$ valoresSumanUnoConUnActorSinVecinos(): void \\
+    $\sim$ empateEnPageRankSeOrdenaPorNombre(): void \\
+    $\sim$ compruebaPageRankConDatosCompletos(): void \\
+    $-$ \estatico{pelicula(actores: String...): Pelicula} \\
+    $-$ \estatico{grafo(peliculas: Pelicula...): Graph} \\
+    $-$ \estatico{lista(nombres: String...): ArrayList\textless String\textgreater} \\
+    $-$ \estatico{suma(pr: HashMap\textless String, Double\textgreater): double}
+};
+
+\draw[dependency] (Graph.east |- Par.west) -- node[above] {crea y ordena} (Par.west);
+\draw[dependency] (Prueba.west) -- node[above] {crea y mide} (Graph.east |- Prueba.west);
+\draw[dependency] (Correccion.north) -- node[right] {crea y comprueba} (Correccion.north |- Graph.south);
+\draw[dependency] (Test.north) -- node[right] {crea y comprueba} (Test.north |- Graph.south);
 
 \end{tikzpicture}%
 }
-\caption{Diagrama de clases de la práctica 4.}
+\caption{Diagrama de clases de la práctica 4: \texttt{Graph}, \texttt{Par} y las clases de prueba. \texttt{Graph} recorre las películas y actores de la figura \ref{fig:diagramaModelo}, y todas las clases de prueba los crean o los leen con \texttt{LectorPeliculasActores}.}
 \label{fig:diagramaClases}
 \end{figure}
 
-% =============================================================================
+\begin{figure}[p]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize\sffamily]
+
+\node[umlclass, text width=11.4cm] (Actor) at (0,0) {
+    \centering \textbf{Actor} \textit{(final)}
+    \nodepart{second}
+    $-$ id: String \\
+    $-$ name: String \\
+    $-$ anios: ArrayList\textless Integer\textgreater \\
+    $-$ peliculaLinkedList: UnorderedDoubleLinkedList\textless Pelicula\textgreater
+    \nodepart{third}
+    $+$ Actor(sId: String, sName: String, iAnio: int) \\
+    $+$ getId(): String \\
+    $+$ setId(sId: String): void \\
+    $+$ getName(): String \\
+    $+$ setName(name: String): void \\
+    $+$ addAnio(anio: int): void \\
+    $+$ getAnios(): ArrayList\textless Integer\textgreater \\
+    $+$ getPeliculaLinkedList(): UnorderedDoubleLinkedList\textless Pelicula\textgreater \\
+    $+$ setPeliculaLinkedList(l: UnorderedDoubleLinkedList\textless Pelicula\textgreater): void \\
+    $+$ combinarCon(otro: Actor): void \\
+    $+$ equals(obj: Object): boolean \\
+    $+$ hashCode(): int \\
+    $+$ compareTo(arg0: Actor): int \\
+    $+$ toString(): String \\
+    $+$ \estatico{buscarPorId(actores: OrderedDoubleLinkedList\textless Actor\textgreater, id: String): Actor} \\
+    $+$ \estatico{buscarPorNombre(actores: OrderedDoubleLinkedList\textless Actor\textgreater, nombre: String): Actor}
+};
+
+\node[umlclass, text width=9.4cm, right=1.8cm of Actor.north east, anchor=north west] (Pelicula) {
+    \centering \textbf{Pelicula} \textit{(final)}
+    \nodepart{second}
+    $-$ id: String \\
+    $-$ name: String \\
+    $-$ anios: ArrayList\textless Integer\textgreater \\
+    $-$ actorLinkedList: UnorderedDoubleLinkedList\textless Actor\textgreater
+    \nodepart{third}
+    $+$ Pelicula(sId: String, sName: String, iAnio: int) \\
+    $+$ getId(): String \\
+    $+$ setId(sId: String): void \\
+    $+$ getName(): String \\
+    $+$ setName(name: String): void \\
+    $+$ addAnio(anio: int): void \\
+    $+$ getAnios(): ArrayList\textless Integer\textgreater \\
+    $+$ getActorLinkedList(): UnorderedDoubleLinkedList\textless Actor\textgreater \\
+    $+$ setActorLinkedList(l: UnorderedDoubleLinkedList\textless Actor\textgreater): void \\
+    $+$ combinarCon(otra: Pelicula): void \\
+    $+$ equals(obj: Object): boolean \\
+    $+$ hashCode(): int \\
+    $+$ compareTo(arg0: Pelicula): int \\
+    $+$ toString(): String
+};
+
+\node[umlclass, text width=9.0cm, below=1.4cm of Actor] (Lector) {
+    \centering \textbf{LectorPeliculasActores}
+    \nodepart{second}
+    \textit{(sin atributos)}
+    \nodepart{third}
+    $+$ leerCarpeta(rutaCarpeta: String, \\
+    \hspace*{2em}listaActores: OrderedDoubleLinkedList\textless Actor\textgreater, \\
+    \hspace*{2em}listaPeliculas: OrderedDoubleLinkedList\textless Pelicula\textgreater, \\
+    \hspace*{2em}tamanioLote: int): void \\
+    $-$ leerFichero(fichero: File, \\
+    \hspace*{2em}actoresDelFichero: OrderedDoubleLinkedList\textless Actor\textgreater, \\
+    \hspace*{2em}peliculasDelFichero: OrderedDoubleLinkedList\textless Pelicula\textgreater, \\
+    \hspace*{2em}anioFichero: int, tamanioLote: int): void \\
+    $-$ extraerId(texto: String): String
+};
+
+\node[umlclass, text width=10.6cm, below=1.4cm of Pelicula.south east, anchor=north east] (Utils) {
+    \centering \textbf{Utils}
+    \nodepart{second}
+    $-$ \estatico{NIVEL\_INFO: int = 8} \\
+    $-$ \estatico{MOSTRAR\_TAG: boolean = false} \\
+    $-$ \estatico{contadorComplejidad: long} \\
+    $-$ \estatico{nivelesTags: Map\textless String, Integer\textgreater}
+    \nodepart{third}
+    $+$ \estatico{debeMostrar(tag: String): boolean} \\
+    $+$ \estatico{iniciarCronometro(): long} \\
+    $+$ \estatico{devolverCronometro(tag: String, tiempo: long): long} \\
+    $+$ \estatico{mostrarCronometro(tag: String, tiempo: long): void} \\
+    $+$ \estatico{mostrarCronometro(tag: String, tiempo: long, salto: boolean): void} \\
+    $+$ \estatico{traza(tag: String, traza: String): void} \\
+    $+$ \estatico{traza(tag: String, traza: String, salto: boolean): void} \\
+    $+$ \estatico{cargarPropiedad(inPropiedad: String): String} \\
+    $+$ \estatico{resolverRuta(ruta: String): Path} \\
+    $+$ \estatico{iniciarContadorcomparaciones(): void} \\
+    $+$ \estatico{incrementarContadorcomparaciones(): void} \\
+    $+$ \estatico{consultarContadorcomparaciones(): long}
+};
+
+\draw[asociacion] ([yshift=-1.0cm]Actor.north east) -- node[above] {participa en *} ([yshift=-1.0cm]Pelicula.north west);
+\draw[asociacion] ([yshift=-1.6cm]Pelicula.north west) -- node[below] {reparto *} ([yshift=-1.6cm]Actor.north east);
+\draw[dependency] (Lector.north) -- node[right] {crea} (Actor.south);
+\draw[dependency] (Lector.east) -- node[above] {usa} (Lector.east -| Utils.west);
+
+\end{tikzpicture}%
+}
+\caption{Modelo de datos (\texttt{Actor} y \texttt{Pelicula}), lector de ficheros y utilidades, reutilizados de las prácticas 2 y 3. El lector crea también las películas y las enlaza con sus actores.}
+\label{fig:diagramaModelo}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize\sffamily]
+
+\node[umliface, text width=4.8cm, anchor=north] (ListADT) at (6,0) {
+    \centering \textless\textless interfaz\textgreater\textgreater\\ \textbf{ListADT\textless T\textgreater} \\ \textit{extends Iterable\textless T\textgreater}
+    \nodepart{second}
+    $+$ setDescr(nom: String): void \\
+    $+$ getDescr(): String \\
+    $+$ removeFirst(): T \\
+    $+$ removeLast(): T \\
+    $+$ remove(elem: T): T \\
+    $+$ first(): T \\
+    $+$ last(): T \\
+    $+$ contains(elem: T): boolean \\
+    $+$ find(elem: T): T \\
+    $+$ isEmpty(): boolean \\
+    $+$ size(): int
+};
+
+\node[umliface, text width=6.2cm, anchor=north] (OrdADT) at (-3.4,-6.6) {
+    \centering \textless\textless interfaz\textgreater\textgreater\\ \textbf{OrderedListADT\textless T\textgreater}
+    \nodepart{second}
+    $+$ add(elem: T): void \\
+    $+$ merge(zerrenda: DoubleLinkedList\textless T\textgreater): void
+};
+
+\node[umliface, text width=5.4cm, anchor=north] (UnordADT) at (15.4,-6.6) {
+    \centering \textless\textless interfaz\textgreater\textgreater\\ \textbf{UnorderedListADT\textless T\textgreater}
+    \nodepart{second}
+    $+$ addToFront(elem: T): void \\
+    $+$ addToRear(elem: T): void \\
+    $+$ addAfter(elem: T, target: T): void
+};
+
+\node[umlclass, text width=8.6cm, anchor=north] (DLL) at (6,-6.6) {
+    \centering \textbf{DoubleLinkedList\textless T\textgreater}
+    \nodepart{second}
+    $\#$ first: Node\textless T\textgreater \\
+    $\#$ descr: String \\
+    $\#$ count: int
+    \nodepart{third}
+    $+$ DoubleLinkedList() \\
+    $+$ setDescr(nom: String): void \\
+    $+$ getDescr(): String \\
+    $+$ removeFirst(): T \\
+    $+$ removeLast(): T \\
+    $+$ remove(elem: T): T \\
+    $+$ first(): T \\
+    $+$ last(): T \\
+    $+$ contains(elem: T): boolean \\
+    $+$ find(elem: T): T \\
+    $+$ isEmpty(): boolean \\
+    $+$ isAlone(): boolean \\
+    $+$ size(): int \\
+    $+$ iterator(): Iterator\textless T\textgreater \\
+    $+$ addWhenEmpty(elem: T): void \\
+    $+$ insertFirst(elem: T): void \\
+    $+$ insertAdd(elem: T, prev: Node\textless T\textgreater, next: Node\textless T\textgreater): void \\
+    $+$ actualizarFirst(node: Node\textless T\textgreater): void \\
+    $+$ visualizarNodos(): void \\
+    $+$ toString(): String \\
+    $\#$ locate(elem: T): Node\textless T\textgreater
+};
+
+\node[umlclass, text width=6.6cm, anchor=north] (ODLL) at (-3.4,-16) {
+    \centering \textbf{OrderedDoubleLinkedList} \\ \textbf{\textless T extends Comparable\textless T\textgreater\textgreater}
+    \nodepart{second}
+    \textit{(hereda los atributos)}
+    \nodepart{third}
+    $+$ add(elem: T): void \\
+    $+$ findOrAdd(elem: T): T \\
+    $+$ merge(lista: DoubleLinkedList\textless T\textgreater): void \\
+    $-$ combinarIguales(actual: T, entrante: T): void
+};
+
+\node[umlclass, text width=5.8cm, anchor=north] (UDLL) at (15.4,-16) {
+    \centering \textbf{UnorderedDoubleLinkedList\textless T\textgreater}
+    \nodepart{second}
+    \textit{(hereda los atributos)}
+    \nodepart{third}
+    $+$ findOrAdd(elem: T): T \\
+    $+$ addToFront(elem: T): void \\
+    $+$ addToRear(elem: T): void \\
+    $+$ addAfter(elem: T, target: T): void \\
+    $-$ addTo(elem: T, front: boolean): void
+};
+
+\node[umlclass, text width=4.2cm, anchor=north] (Node) at (15.4,0) {
+    \centering \textbf{Node\textless T\textgreater}
+    \nodepart{second}
+    $+$ data: T \\
+    $+$ prev: Node\textless T\textgreater \\
+    $+$ next: Node\textless T\textgreater
+    \nodepart{third}
+    $+$ Node(dd: T)
+};
+
+\draw[realiza] (DLL.north) -- node[right] {implementa} (ListADT.south);
+\draw[herencia] (OrdADT.north) -- (ListADT.south west);
+\draw[herencia] (UnordADT.north) -- (ListADT.south east);
+\draw[herencia] (ODLL.north east) -- node[above, sloped] {hereda} (DLL.south west);
+\draw[herencia] (UDLL.north west) -- node[above, sloped] {hereda} (DLL.south east);
+\draw[realiza] (ODLL.north) -- node[right] {implementa} (OrdADT.south);
+\draw[realiza] (UDLL.north) -- node[left] {implementa} (UnordADT.south);
+\draw[asociacion] (DLL.north east) -- node[above, sloped] {nodos} (Node.south);
+
+\end{tikzpicture}%
+}
+\caption{Jerarquía de listas doblemente enlazadas de la práctica 2. \texttt{DoubleLinkedList} usa los nodos (\texttt{Node}) para encadenar los elementos e incluye un iterador interno.}
+\label{fig:diagramaListas}
+\end{figure}
+
 \chapter{Descripción de las estructuras de datos principales}
 
 \section{Representación del grafo}
