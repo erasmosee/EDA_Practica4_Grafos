@@ -696,6 +696,36 @@ E & 0 & 0{,}0361 & sin vecinos (sumidero) \\
 
 Los valores suman 1 y tienen sentido. C es el que más relaciones tiene. D, aunque tiene un solo vecino, recibe más que E porque ese vecino es el actor más importante. E solo recibe la parte fija y la de los sumideros, que es lo mínimo que puede tener un actor.
 
+\subsection*{Prueba con los ficheros pequeños}
+
+Además del conjunto de datos completo, el programa se ha ejecutado con los ficheros pequeños de prueba de la práctica 2: ocho ficheros \texttt{actores\_y\_\allowbreak peliculas\_AAAA.txt}, de 2015 a 2022, con 96 líneas en total. Al ser tan pequeños, los resultados se pueden revisar a mano.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{l r r}
+\toprule
+ & Ficheros pequeños & Fichero completo \\
+\midrule
+Ficheros leídos & 8 & 54 \\
+Películas ($P$) & 40 & 106\,926 \\
+Actores ($V$) & 50 & 102\,689 \\
+Relaciones distintas ($E$) & 293 & 2\,913\,009 \\
+Actores sin vecinos & 0 & 2\,102 \\
+Iteraciones de PageRank & 17 & 24 \\
+\bottomrule
+\end{tabular}
+\caption{Tamaño del grafo y número de iteraciones con los ficheros pequeños y con el fichero completo.}
+\end{table}
+
+Con los ficheros pequeños se han comprobado, entre otros, estos casos:
+\begin{itemize}
+    \item Los 50 valores suman 1.
+    \item El primer actor es \textit{Belén Cuesta} (0{,}0636), que ha trabajado con 39 de los otros 49 actores. El último es \textit{Raúl Arévalo} (0{,}0045), que solo tiene un compañero de reparto.
+    \item Los actores que han participado exactamente en las mismas películas tienen el mismo valor. Por ejemplo, los once actores con 14 compañeros comparten 0{,}0208.
+    \item El número de compañeros no lo decide todo: hay dos grupos de actores con 10 compañeros cada uno, y uno vale 0{,}01796 y el otro 0{,}01791, porque sus compañeros no son igual de importantes.
+    \item \texttt{buscarActores} con \textit{Karra Elejalde}, \textit{Dani Rovira}, \textit{Antonio Resines} y \textit{Charlize Theron} devuelve Dani Rovira (0{,}0446), Antonio Resines (0{,}0281) y Karra Elejalde (0{,}0143). Charlize Theron no aparece en estos ficheros y se ignora.
+\end{itemize}
+
 \subsection*{Datos completos}
 
 Con los 54 ficheros (de 1970 a 2023), \texttt{pageRank} necesita 24 iteraciones. Los valores van desde $1{,}5 \cdot 10^{-6}$ hasta $2{,}1 \cdot 10^{-4}$, alrededor del valor medio $1/V \approx 9{,}7 \cdot 10^{-6}$, y suman 1. La llamada a \texttt{buscarActores} de la prueba JUnit devuelve:
