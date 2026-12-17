@@ -17,11 +17,11 @@ import eda.practica4.codigoAnterior.Utils;
 public class PruebaPageRank {
 
     // Numero de tamanos de grafo distintos que se prueban.
-    private static final int NUMERO_PRUEBAS = 10;
+    private static final int NUMERO_PRUEBAS = 20;
     // Ejecuciones medidas por cada tamano.
-    private static final int REPETICION_CADA_PRUEBA = 200;
+    private static final int REPETICION_CADA_PRUEBA = 500;
     // Ejecuciones previas que no se miden (calentamiento del JIT de Java).
-    private static final int CALENTAMIENTO = 5;
+    private static final int CALENTAMIENTO = 20;
     // Mostrar los primeros actores del ranking de cada tamano.
     private static final boolean MOSTRAR_EJEMPLO = false;
     private static final int ACTORES_EJEMPLO = 5;

@@ -273,7 +273,7 @@ Se ha preferido recalcular porque así \texttt{buscarActores} siempre correspond
 
 En la práctica 3 se comprobaba con \texttt{contains} si un vecino ya estaba en la lista antes de añadirlo, con coste $O(g)$ por inserción, siendo $g$ el grado máximo. Ahora se usa un \texttt{HashSet} por actor mientras se construye el grafo, con coste $O(1)$ en media, y al final se copia cada conjunto a su \texttt{ArrayList}.
 
-Se ha medido el tiempo de las dos versiones con los datos completos, tres veces cada una. Las dos tardan prácticamente lo mismo: entre 2{,}0 y 2{,}2 s con \texttt{contains} y entre 2{,}1 y 2{,}3 s con \texttt{HashSet}. La mejora teórica no se nota porque las listas de vecinos son cortas (57 de media), y el \texttt{HashSet} tiene un coste fijo mayor: calcula el \emph{hash} y guarda cada entero como objeto.
+Se ha medido el tiempo de las dos versiones con los datos completos, tres veces cada una, en una máquina virtual Linux con Java 21. Las dos tardan prácticamente lo mismo: entre 2{,}0 y 2{,}2 s con \texttt{contains} y entre 2{,}1 y 2{,}3 s con \texttt{HashSet}. La mejora teórica no se nota porque las listas de vecinos son cortas (57 de media), y el \texttt{HashSet} tiene un coste fijo mayor: calcula el \emph{hash} y guarda cada entero como objeto.
 
 Se ha mantenido el \texttt{HashSet} porque su coste no depende del grado de los actores. Con datos en los que unos pocos actores tengan miles de compañeros (el que más tiene en nuestros datos, 1\,824), \texttt{contains} sería el que más empeoraría.
 
@@ -732,16 +732,16 @@ Tiempo de \texttt{crearGrafo} (ms) & 2\,123--2\,257 \\
 Iteraciones de PageRank & 24 \\
 \bottomrule
 \end{tabular}
-\caption{Tamaño del grafo y tiempos de carga y construcción.}
+\caption{Tamaño del grafo y tiempos de carga y construcción (medidos en una máquina virtual Linux con Java 21).}
 \end{table}
 
 \subsection{Tiempo de \texttt{buscarActores} según el tamaño del grafo}
 
-Para medir cómo crece el tiempo con el tamaño del grafo, \texttt{PruebaPageRank} construye primero el grafo completo para saber cuántos actores hay en total. Después construye diez grafos con el 10\,\%, 20\,\%, \ldots, 100\,\% de los actores, usando la versión de \texttt{crearGrafo} con límite.
+Para medir cómo crece el tiempo con el tamaño del grafo, \texttt{PruebaPageRank} construye primero el grafo completo para saber cuántos actores hay en total. Después construye \textbf{veinte grafos} con el 5\,\%, 10\,\%, 15\,\%, \ldots, 100\,\% de los actores, usando la versión de \texttt{crearGrafo} con límite. Es decir, cada carga tiene unos 5\,000 actores más que la anterior.
 
-Para cada grafo se llama a \texttt{buscarActores} con todos sus actores, de modo que se mide el cálculo del PageRank y la ordenación completa. Primero se hacen 5 llamadas de calentamiento que no se miden, para que la máquina virtual de Java tenga tiempo de compilar y optimizar el código. Después se miden 50 llamadas con \texttt{System.nanoTime} y se dan la media, la mediana y el mínimo. En total se miden 500 llamadas, más 50 de calentamiento.
+Para cada grafo se llama a \texttt{buscarActores} con todos sus actores, de modo que se mide el cálculo del PageRank y la ordenación completa. Primero se hacen \textbf{20 llamadas de calentamiento} que no se miden, para que la máquina virtual de Java tenga tiempo de compilar y optimizar el código. Después se miden \textbf{500 llamadas} con \texttt{System.nanoTime} y se dan la media, la mediana y el mínimo.
 
-Las mediciones se han hecho en una máquina virtual Linux con Java 21 y 2 núcleos (Intel Xeon a 2,3 GHz). La ejecución completa, incluida la lectura de los ficheros, tardó unos 5 minutos y medio.
+En total se han medido 10\,000 llamadas, más 400 de calentamiento. La ejecución completa, incluida la lectura de los ficheros, tardó unos 75 minutos (4\,527 s) en el ordenador de uno de los miembros del grupo.
 
 \begin{table}[ht]
 \centering
@@ -749,32 +749,42 @@ Las mediciones se han hecho en una máquina virtual Linux con Java 21 y 2 núcle
 \toprule
 $V$ & $E$ & Iteraciones & Media (ms) & Mediana (ms) & Mínimo (ms) \\
 \midrule
-10\,268 & 283\,402 & 25 & 44{,}4 & 43{,}4 & 32{,}6 \\
-20\,537 & 625\,576 & 25 & 77{,}4 & 80{,}0 & 63{,}5 \\
-30\,806 & 1\,017\,816 & 25 & 218{,}5 & 175{,}7 & 110{,}1 \\
-41\,075 & 1\,452\,908 & 25 & 400{,}6 & 427{,}8 & 271{,}4 \\
-51\,344 & 1\,839\,213 & 25 & 598{,}7 & 623{,}0 & 412{,}2 \\
-61\,613 & 2\,152\,993 & 24 & 643{,}5 & 677{,}8 & 383{,}1 \\
-71\,882 & 2\,405\,635 & 24 & 795{,}2 & 820{,}6 & 557{,}6 \\
-82\,151 & 2\,614\,641 & 24 & 873{,}7 & 835{,}7 & 670{,}4 \\
-92\,420 & 2\,785\,456 & 24 & 1\,000{,}7 & 969{,}4 & 736{,}1 \\
-102\,689 & 2\,913\,009 & 24 & 956{,}6 & 934{,}3 & 616{,}5 \\
+5\,134 & 80\,299 & 25 & 12{,}170 & 11{,}973 & 11{,}733 \\
+10\,268 & 283\,402 & 25 & 39{,}019 & 38{,}546 & 36{,}628 \\
+15\,403 & 436\,207 & 25 & 68{,}676 & 67{,}851 & 64{,}147 \\
+20\,537 & 625\,576 & 25 & 111{,}305 & 107{,}804 & 97{,}692 \\
+25\,672 & 817\,992 & 25 & 141{,}566 & 139{,}914 & 132{,}253 \\
+30\,806 & 1\,017\,816 & 25 & 195{,}965 & 190{,}084 & 175{,}741 \\
+35\,941 & 1\,212\,398 & 25 & 247{,}953 & 245{,}300 & 218{,}915 \\
+41\,075 & 1\,452\,908 & 25 & 302{,}094 & 298{,}967 & 273{,}099 \\
+46\,210 & 1\,643\,472 & 25 & 361{,}701 & 357{,}336 & 315{,}286 \\
+51\,344 & 1\,839\,213 & 25 & 413{,}196 & 415{,}319 & 368{,}382 \\
+56\,478 & 2\,003\,792 & 24 & 456{,}047 & 450{,}846 & 403{,}719 \\
+61\,613 & 2\,152\,993 & 24 & 546{,}997 & 536{,}386 & 488{,}825 \\
+66\,747 & 2\,286\,446 & 24 & 566{,}855 & 563{,}510 & 532{,}705 \\
+71\,882 & 2\,405\,635 & 24 & 606{,}553 & 601{,}930 & 571{,}528 \\
+77\,016 & 2\,516\,581 & 24 & 671{,}106 & 657{,}067 & 611{,}740 \\
+82\,151 & 2\,614\,641 & 24 & 717{,}352 & 707{,}963 & 667{,}528 \\
+87\,285 & 2\,713\,625 & 24 & 666{,}055 & 662{,}257 & 638{,}539 \\
+92\,420 & 2\,785\,456 & 24 & 790{,}783 & 782{,}906 & 727{,}444 \\
+97\,554 & 2\,852\,073 & 24 & 823{,}513 & 817{,}314 & 752{,}584 \\
+102\,689 & 2\,913\,009 & 24 & 871{,}092 & 864{,}782 & 806{,}603 \\
 \bottomrule
 \end{tabular}
-\caption{Tiempo de \texttt{buscarActores} con todos los actores, para grafos de tamaño creciente (50 mediciones por tamaño).}
+\caption{Tiempo de \texttt{buscarActores} con todos los actores, para grafos de tamaño creciente (500 mediciones por tamaño).}
 \end{table}
 
 \subsection{Discusión}
 
-\textbf{Resultado principal.} Con el conjunto de datos completo, calcular el PageRank de los 102\,689 actores y ordenarlos tarda \textbf{menos de un segundo} (mediana de 934 ms). Es menos de la mitad de lo que cuesta construir el grafo (unos 2{,}2 s) y una sexta parte de lo que cuesta leer los ficheros.
+\textbf{Resultado principal.} Con el conjunto de datos completo, calcular el PageRank de los 102\,689 actores y ordenarlos tarda \textbf{menos de un segundo} (mediana de 865 ms).
 
-\textbf{El número de iteraciones no depende del tamaño.} En todos los tamaños hacen falta 24 o 25 iteraciones. Por eso el término $k$ del coste $O(k(V+E))$ se comporta como una constante, y el tiempo depende sobre todo de $V+E$. Con el grafo completo, dividiendo el tiempo total entre las 24 iteraciones salen menos de 40 ms por iteración, en cada una de las cuales se recorren casi seis millones de entradas de \texttt{adjList}.
+\textbf{El número de iteraciones no depende del tamaño.} En todas las cargas hacen falta 24 o 25 iteraciones. Por eso el término $k$ del coste $O(k(V+E))$ se comporta como una constante, y el tiempo depende sobre todo de $V+E$. Con el grafo completo, dividiendo el tiempo entre las 24 iteraciones salen unos 36 ms por iteración, en cada una de las cuales se recorren casi seis millones de entradas de \texttt{adjList}.
 
 \subsection{¿Crece de forma lineal o cuadrática?}
 
 El objetivo de medir con cargas distintas es ver cómo crece el tiempo al aumentar el número de actores. Si el tiempo fuera \textbf{lineal} en $V+E$, al multiplicar por 10 el tamaño del grafo el tiempo se multiplicaría por 10. Si fuera \textbf{cuadrático}, se multiplicaría por 100.
 
-Del grafo más pequeño al completo, $V+E$ se multiplica por 10{,}3 y la mediana del tiempo por 21{,}5. Es decir, el tiempo crece algo más deprisa que lineal, pero muy lejos de lo que crecería si fuera cuadrático. La figura \ref{fig:crecimiento} lo muestra junto a las dos referencias, que parten del grafo más pequeño.
+De la carga más pequeña a la completa, $V+E$ se multiplica por \textbf{35} y la mediana del tiempo por \textbf{72}. Si el crecimiento fuera cuadrático, el tiempo se habría multiplicado por unas \textbf{1\,250}, y el grafo completo tardaría unos 15 segundos por llamada en lugar de 0{,}86. El tiempo crece algo más deprisa que lineal, pero muy lejos de lo cuadrático. La figura \ref{fig:crecimiento} lo muestra junto a las dos referencias, que parten de la carga más pequeña.
 
 \begin{figure}[htbp]
 \centering
@@ -782,33 +792,32 @@ Del grafo más pequeño al completo, $V+E$ se multiplica por 10{,}3 y la mediana
 \begin{axis}[
     width=0.92\linewidth, height=7.2cm,
     xlabel={$V+E$ (millones)}, ylabel={Mediana de \texttt{buscarActores} (ms)},
-    xmin=0, xmax=3.2, ymin=0, ymax=2000,
+    xmin=0, xmax=3.2, ymin=0, ymax=1500,
     grid=major, grid style={gray!25},
     legend pos=north west, legend cell align=left,
     tick label style={/pgf/number format/use comma, /pgf/number format/1000 sep={\,}},
     every axis plot/.append style={thick},
-    restrict y to domain=0:2000
+    restrict y to domain=0:1500
 ]
-\addplot[mark=*, blue] coordinates {
-    (0.293670,43.4) (0.646113,80.0) (1.048622,175.7) (1.493983,427.8) (1.890557,623.0)
-    (2.214606,677.8) (2.477517,820.6) (2.696792,835.7) (2.877876,969.4) (3.015698,934.3)
+\addplot[mark=*, mark size=1.6pt, blue] coordinates {
+    (0.085433,11.973) (0.293670,38.546) (0.451610,67.851) (0.646113,107.804) (0.843664,139.914) (1.048622,190.084) (1.248339,245.300) (1.493983,298.967) (1.689682,357.336) (1.890557,415.319) (2.060270,450.846) (2.214606,536.386) (2.353193,563.510) (2.477517,601.930) (2.593597,657.067) (2.696792,707.963) (2.800910,662.257) (2.877876,782.906) (2.949627,817.314) (3.015698,864.782)
 };
 \addlegendentry{Medido}
-\addplot[domain=0.29367:3.2, samples=50, dashed, black!70] {43.4*x/0.29367};
+\addplot[domain=0.085433:3.2, samples=50, dashed, black!70] {11.973*x/0.085433};
 \addlegendentry{Lineal desde el primer punto}
-\addplot[domain=0.29367:3.2, samples=200, dotted, red] {43.4*(x/0.29367)^2};
+\addplot[domain=0.085433:3.2, samples=300, dotted, red] {11.973*(x/0.085433)^2};
 \addlegendentry{Cuadrático desde el primer punto}
-\addplot[domain=0:3.2, samples=50, dashdotted, green!50!black] {310*x};
-\addlegendentry{Lineal, 310 ms por millón}
 \end{axis}
 \end{tikzpicture}
 \caption{Mediana del tiempo de \texttt{buscarActores} frente al tamaño del grafo, con las referencias lineal y cuadrática.}
 \label{fig:crecimiento}
 \end{figure}
 
-La curva cuadrática se sale de la gráfica en torno a los 2 millones: con el grafo completo predeciría unos 4{,}6 segundos por llamada, casi cinco veces lo medido. En cambio, los puntos medidos siguen las rectas lineales: los primeros están cerca de la que parte del grafo más pequeño y, a partir de 1{,}5 millones, se mueven alrededor de la de 310 ms por millón.
+La curva cuadrática se sale de la gráfica antes de llegar a medio millón de elementos. Los puntos medidos, en cambio, crecen de forma muy parecida a una recta: quedan por encima de la referencia lineal y se van separando de ella poco a poco, pero siempre muy por debajo de la cuadrática.
 
-\textbf{Tiempo por elemento.} Para ver mejor si el crecimiento es lineal, se puede dividir el tiempo entre $V+E$. Si el coste es lineal, el resultado debe ser constante:
+\textbf{Exponente de crecimiento.} Si el tiempo es proporcional a $(V+E)^a$, en escala logarítmica los puntos forman una recta de pendiente $a$: 1 si es lineal y 2 si es cuadrático. Ajustando esa recta a las veinte cargas sale $a \approx 1{,}2$, mucho más cerca de 1 que de 2.
+
+\textbf{Tiempo por elemento.} Otra forma de verlo es dividir el tiempo entre $V+E$. Si el coste fuera exactamente lineal, el resultado sería constante:
 
 \begin{table}[ht]
 \centering
@@ -816,40 +825,53 @@ La curva cuadrática se sale de la gráfica en torno a los 2 millones: con el gr
 \toprule
 $V+E$ (millones) & Mediana (ms) & ms por millón de $V+E$ \\
 \midrule
-0{,}29 & 43{,}4 & 148 \\
-0{,}65 & 80{,}0 & 124 \\
-1{,}05 & 175{,}7 & 168 \\
-1{,}49 & 427{,}8 & 286 \\
-1{,}89 & 623{,}0 & 330 \\
-2{,}21 & 677{,}8 & 306 \\
-2{,}48 & 820{,}6 & 331 \\
-2{,}70 & 835{,}7 & 310 \\
-2{,}88 & 969{,}4 & 337 \\
-3{,}02 & 934{,}3 & 310 \\
+0{,}09 & 12{,}0 & 140 \\
+0{,}29 & 38{,}5 & 131 \\
+0{,}45 & 67{,}9 & 150 \\
+0{,}65 & 107{,}8 & 167 \\
+0{,}84 & 139{,}9 & 166 \\
+1{,}05 & 190{,}1 & 181 \\
+1{,}25 & 245{,}3 & 197 \\
+1{,}49 & 299{,}0 & 200 \\
+1{,}69 & 357{,}3 & 211 \\
+1{,}89 & 415{,}3 & 220 \\
+2{,}06 & 450{,}8 & 219 \\
+2{,}21 & 536{,}4 & 242 \\
+2{,}35 & 563{,}5 & 239 \\
+2{,}48 & 601{,}9 & 243 \\
+2{,}59 & 657{,}1 & 253 \\
+2{,}70 & 708{,}0 & 263 \\
+2{,}80 & 662{,}3 & 236 \\
+2{,}88 & 782{,}9 & 272 \\
+2{,}95 & 817{,}3 & 277 \\
+3{,}02 & 864{,}8 & 287 \\
 \bottomrule
 \end{tabular}
 \caption{Tiempo de \texttt{buscarActores} dividido entre el tamaño del grafo.}
 \end{table}
 
-La tabla muestra dos tramos. Con los grafos pequeños, hasta un millón de elementos, cuesta entre 120 y 170 ms por millón. A partir de 1{,}5 millones el valor se estabiliza en torno a \textbf{310 ms por millón} y ya no crece, a pesar de que el grafo se duplica. Es decir, \textbf{dentro de cada tramo el crecimiento es lineal}: ajustando una recta en escala logarítmica a los grafos del 40\,\% al 100\,\%, el exponente sale 1{,}1, muy cerca de 1.
+El tiempo por elemento no es constante: pasa de unos 140 ms por millón con la carga más pequeña a unos 290 con la completa. Es decir, mientras el grafo se hace 35 veces más grande, el coste de procesar cada elemento solo llega a duplicarse.
 
-El salto entre los dos tramos no se debe al algoritmo, sino a la \textbf{memoria caché del procesador}. Con grafos pequeños, los vectores \texttt{actual} y \texttt{siguiente} y las listas de vecinos caben en la caché y cada acceso es muy rápido. Con grafos grandes ya no caben, y como cada actor reparte su valor a vecinos repartidos por todo el vector, muchos accesos van a la memoria principal, que es mucho más lenta. Una vez que los datos no caben, cada elemento cuesta lo mismo y el tiempo vuelve a crecer de forma lineal.
+Esto no se debe a que el algoritmo haga más trabajo por elemento: el número de iteraciones es constante y en cada una se recorre cada entrada de \texttt{adjList} una sola vez. La explicación más probable es la \textbf{memoria}:
+\begin{itemize}
+    \item Con grafos pequeños, los vectores \texttt{actual} y \texttt{siguiente} y las listas de vecinos ocupan poco y gran parte cabe en la memoria caché del procesador, donde cada acceso es muy rápido.
+    \item Al crecer el grafo cabe una parte cada vez menor. Además, cada actor reparte su valor a vecinos situados en posiciones dispersas del vector \texttt{siguiente}, y las listas de vecinos guardan objetos \texttt{Integer} repartidos por la memoria de Java. Cada vez más accesos tienen que ir a la memoria principal, que es mucho más lenta.
+    \item En menor medida influye la ordenación de \texttt{buscarActores}, que cuesta $O(n \log n)$. Como solo se hace una vez por llamada y PageRank recorre el grafo 24 veces, su peso en el total es pequeño.
+\end{itemize}
 
-Hay además un segundo efecto menor: la ordenación de \texttt{buscarActores} cuesta $O(n \log n)$, que crece algo más deprisa que lineal. Como solo se hace una vez por llamada, y PageRank recorre el grafo 24 veces, su peso en el total es pequeño.
-
-\textbf{Conclusión:} el tiempo crece de forma \textbf{lineal} con $V+E$, como predice el coste $O(k(V+E))$ con $k$ constante. No es cuadrático. La única desviación es el salto de la caché al pasar de grafos pequeños a grandes.
+\textbf{Conclusión:} el tiempo \textbf{no crece de forma cuadrática}. Crece de forma casi lineal con $V+E$ (exponente de 1{,}2), como predice el coste $O(k(V+E))$ con $k$ constante. La desviación respecto a la recta se debe a que, con grafos grandes, cada acceso a memoria es más lento, no a que el algoritmo haga más operaciones.
 
 \subsection{Número de repeticiones por carga}
 
-Cada carga se mide 50 veces y se dan la media, la mediana y el mínimo. Nos planteamos si convenía hacer más repeticiones (200 o 500) para que las medias salieran más estables.
+Cada carga se ha medido 500 veces, después de 20 llamadas de calentamiento, y se dan la media, la mediana y el mínimo. En una primera versión de la prueba se medían 50 llamadas por carga; aumentamos el número para que las medias fueran más estables.
 
 \begin{itemize}
     \item \textbf{Más repeticiones reducen el ruido, pero no cambian la tendencia.} La forma de la curva depende del algoritmo y del ordenador, no del número de mediciones. Con más repeticiones la media se acerca a su valor real, pero ese valor no se vuelve más lineal.
-    \item \textbf{La mejora es pequeña.} El error de una media baja con la raíz cuadrada del número de mediciones. Pasar de 50 a 200 repeticiones lo reduce a la mitad, y de 200 a 500 solo un 37\,\% más, a cambio de multiplicar por 2{,}5 el tiempo de la prueba.
-    \item \textbf{El ruido que queda no es aleatorio.} En un mismo tamaño, la diferencia entre el mínimo y la media llega a ser del 50\,\%, y el grafo completo resultó un poco más rápido que el del 90\,\%. Se debe a factores ajenos al algoritmo, como la recolección de basura de Java (cada iteración crea un vector nuevo) o la carga de la máquina, que no desaparecen repitiendo más. Para eso es más útil la \textbf{mediana}, que no se ve afectada por unas pocas mediciones anómalas.
+    \item \textbf{La mejora es cada vez menor.} El error de una media baja con la raíz cuadrada del número de mediciones: pasar de 50 a 500 repeticiones lo divide entre 3, a cambio de multiplicar por 10 el tiempo de la prueba.
+    \item \textbf{Parte del ruido no es aleatorio.} Con 500 repeticiones, la media y el mínimo de cada carga se diferencian entre un 4\,\% y un 13\,\%, y aun así la carga de 87\,285 actores resultó más rápida que la anterior. Estas diferencias se deben a factores ajenos al algoritmo, como la recolección de basura de Java (cada iteración crea un vector nuevo) o lo que esté haciendo el ordenador en ese momento, que no desaparecen repitiendo más. Para eso es más útil la \textbf{mediana}, que no se ve afectada por unas pocas mediciones anómalas.
 \end{itemize}
 
-Por todo ello, 50 repeticiones por carga son suficientes para la conclusión de este apartado: la diferencia entre lineal (×10) y cuadrático (×100) es mucho mayor que el ruido de las mediciones.
+Con 500 repeticiones la curva sale suave y la conclusión es clara: la diferencia entre un crecimiento lineal (×35) y uno cuadrático (×1\,250) es mucho mayor que el ruido de las mediciones.
 
 \subsection{Posibles mejoras}
 \begin{itemize}
